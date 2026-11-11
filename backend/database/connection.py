@@ -39,15 +39,22 @@ def get_connection():
     )
 
     for attempt in range(4):
+        connection = None
         try:
-            return pyodbc.connect(
+            connection = pyodbc.connect(
                 connection_string,
                 attrs_before={
                     SQL_COPT_SS_ACCESS_TOKEN: token_struct
                 },
                 timeout=30,
             )
+            connection.timeout = 30
+            with closing(connection.cursor()) as cursor:
+                cursor.execute('SET LOCK_TIMEOUT 10000;')
+            return connection
         except pyodbc.Error as exc:
+            if connection is not None:
+                connection.close()
             is_unavailable = "(40613)" in str(exc)
 
             if not is_unavailable or attempt == 3:

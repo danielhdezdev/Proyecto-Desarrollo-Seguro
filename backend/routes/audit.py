@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from database.connection import get_connection
 from models.audit_event import AuditEventResponse
-from services.audit import record_audit_event, record_denied_event
+from services.audit import record_audit_event
 from services.auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -27,12 +27,6 @@ def list_audit_events(
     user: dict = Depends(get_current_user),
 ):
     if "auditor" not in user["roles"]:
-        record_denied_event(
-            actor_object_id=user["object_id"],
-            action="audit_event.list",
-            resource_type="audit_event",
-            resource_id=None,
-        )
         raise HTTPException(
             status_code=403,
             detail="Se requiere el rol auditor",
@@ -46,7 +40,8 @@ def list_audit_events(
             resource_type,
             resource_id,
             outcome,
-            created_at
+            created_at,
+            related_object_id
         FROM dbo.audit_events
         ORDER BY created_at DESC, id DESC
         OFFSET ? ROWS
@@ -71,6 +66,7 @@ def list_audit_events(
                             str(row[4]) if row[4] is not None else None
                         ),
                         outcome=row[5],
+                        related_object_id=str(row[7]) if row[7] is not None else None,
                         created_at=row[6].replace(
                             tzinfo=timezone.utc
                         ),

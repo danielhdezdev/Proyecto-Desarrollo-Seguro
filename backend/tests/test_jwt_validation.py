@@ -33,6 +33,7 @@ def signing_keys():
 @pytest.fixture
 def jwt_client(monkeypatch, signing_keys):
     trusted_key, _ = signing_keys
+    monkeypatch.setattr(auth, 'ensure_active_identity', lambda *args: None)
 
     # Sustituimos la descarga de claves, no la validación JWT.
     monkeypatch.setattr(
@@ -191,3 +192,31 @@ def test_unrecognized_group_is_rejected(jwt_client, make_token):
     )
 
     assert response.status_code == 403, response.text
+
+
+def test_valid_signature_does_not_bypass_local_disable(jwt_client, make_token, monkeypatch):
+    from fastapi import HTTPException
+    def disabled(*args):
+        raise HTTPException(403, 'Identidad deshabilitada o sesión retirada')
+    monkeypatch.setattr(auth, 'ensure_active_identity', disabled)
+    response = request_me(jwt_client, make_token())
+    assert response.status_code == 403
+
+
+def test_group_overage_is_denied(jwt_client, make_token):
+    response = request_me(jwt_client, make_token({'_claim_names': {'groups': 'src1'}}))
+    assert response.status_code == 403
+
+
+def test_missing_groups_is_denied(jwt_client, make_token):
+    response = request_me(jwt_client, make_token(omit=('groups',)))
+    assert response.status_code == 403
+
+
+def test_other_algorithm_is_denied(jwt_client, make_token):
+    import base64
+    import json
+    # Reutiliza el payload válido; cambia el algoritmo y firma con otra clave.
+    payload = json.loads(base64.urlsafe_b64decode(make_token().split('.')[1] + '==='))
+    token = jwt.encode(payload, 'test-secret-' * 8, algorithm='HS256')
+    assert request_me(jwt_client, token).status_code == 401

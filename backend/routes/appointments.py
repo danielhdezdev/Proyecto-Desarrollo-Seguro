@@ -9,8 +9,9 @@ from azure.identity import CredentialUnavailableError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from database.connection import get_connection
+from services.identities import require_active_doctor
 from models.appointment import AppointmentCreate, AppointmentResponse
-from services.audit import record_audit_event, record_denied_event
+from services.audit import record_audit_event
 from services.auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -31,12 +32,6 @@ def create_appointment(
     user: dict = Depends(get_current_user),
 ):
     if "recepcion" not in user["roles"]:
-        record_denied_event(
-            actor_object_id=user["object_id"],
-            action="appointment.create",
-            resource_type="patient",
-            resource_id=str(appointment.patient_id),
-        )
         raise HTTPException(
             status_code=403,
             detail="Se requiere el rol recepcion",
@@ -82,6 +77,7 @@ def create_appointment(
     try:
         with closing(get_connection()) as connection:
             with closing(connection.cursor()) as cursor:
+                require_active_doctor(cursor, appointment.doctor_object_id)
                 cursor.execute("SET LOCK_TIMEOUT 10000;")
 
                 cursor.execute(
@@ -122,6 +118,7 @@ def create_appointment(
                     connection,
                     actor_object_id=user["object_id"],
                     action="appointment.create",
+                    related_object_id=str(appointment.doctor_object_id),
                     resource_type="appointment",
                     resource_id=str(response.id),
                     outcome="success",
@@ -160,7 +157,7 @@ def create_appointment(
             status_code=503,
             detail="No se pudo completar el registro de la cita",
         ) from None
-        
+
 @router.get("", response_model=list[AppointmentResponse])
 def list_appointments(
     limit: int = Query(default=20, ge=1, le=100),
@@ -170,12 +167,6 @@ def list_appointments(
     roles = user["roles"]
 
     if "recepcion" not in roles and "medico" not in roles:
-        record_denied_event(
-            actor_object_id=user["object_id"],
-            action="appointment.list",
-            resource_type="appointment",
-            resource_id=None,
-        )
         raise HTTPException(
             status_code=403,
             detail="Se requiere el rol recepcion o medico",
@@ -255,7 +246,7 @@ def list_appointments(
             status_code=503,
             detail="No se pudieron consultar las citas",
         ) from None
-        
+
 @router.post(
     "/{appointment_id}/cancel",
     response_model=AppointmentResponse,
@@ -265,12 +256,6 @@ def cancel_appointment(
     user: dict = Depends(get_current_user),
 ):
     if "recepcion" not in user["roles"]:
-        record_denied_event(
-            actor_object_id=user["object_id"],
-            action="appointment.cancel",
-            resource_type="appointment",
-            resource_id=str(appointment_id),
-        )
         raise HTTPException(
             status_code=403,
             detail="Se requiere el rol recepcion",

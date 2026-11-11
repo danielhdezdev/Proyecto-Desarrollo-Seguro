@@ -7,7 +7,11 @@ from pydantic import (
     Field,
     field_validator,
     model_validator,
+    ValidationInfo,
 )
+
+
+from models.sql_text import validate_nvarchar
 
 
 class PatientCreate(BaseModel):
@@ -24,6 +28,11 @@ class PatientCreate(BaseModel):
         min_length=1,
         max_length=25,
     )
+
+    @field_validator('first_name', 'last_name', 'phone')
+    @classmethod
+    def validate_sql_text(cls, value, info: ValidationInfo):
+        return validate_nvarchar(value, {'first_name': 100, 'last_name': 150, 'phone': 25}[info.field_name])
 
     @field_validator("birth_date")
     @classmethod
@@ -42,7 +51,7 @@ class PatientResponse(BaseModel):
     birth_date: date
     phone: str | None
     created_at: datetime
-    
+
 class PatientUpdate(BaseModel):
     model_config = ConfigDict(
         str_strip_whitespace=True,
@@ -59,6 +68,11 @@ class PatientUpdate(BaseModel):
     phone: str | None = Field(
         default=None, min_length=1, max_length=25
     )
+
+    @field_validator('first_name', 'last_name', 'phone')
+    @classmethod
+    def validate_sql_text(cls, value, info: ValidationInfo):
+        return validate_nvarchar(value, {'first_name': 100, 'last_name': 150, 'phone': 25}[info.field_name])
 
     @field_validator("birth_date")
     @classmethod

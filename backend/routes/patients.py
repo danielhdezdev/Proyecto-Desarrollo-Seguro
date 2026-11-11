@@ -75,7 +75,7 @@ def create_patient(
                         tzinfo=timezone.utc
                     ),
                 )
-                
+
                 record_audit_event(
                     connection,
                     actor_object_id=user["object_id"],
@@ -158,7 +158,7 @@ def list_patients(
                 )
                 rows = cursor.fetchall()
 
-                return [
+                response = [
                     PatientResponse(
                         id=str(row[0]),
                         first_name=row[1],
@@ -171,6 +171,13 @@ def list_patients(
                     )
                     for row in rows
                 ]
+                record_audit_event(
+                    connection, actor_object_id=user['object_id'],
+                    action='patient.list', resource_type='patient',
+                    resource_id=None, outcome='success',
+                )
+                connection.commit()
+                return response
 
     except (CredentialUnavailableError, ClientAuthenticationError):
         logger.error("No se pudo autenticar la conexión a Azure SQL")
@@ -244,7 +251,7 @@ def get_patient(
                         detail="Paciente no encontrado",
                     )
 
-                return PatientResponse(
+                response = PatientResponse(
                     id=str(row[0]),
                     first_name=row[1],
                     last_name=row[2],
@@ -254,6 +261,14 @@ def get_patient(
                         tzinfo=timezone.utc
                     ),
                 )
+
+                record_audit_event(
+                    connection, actor_object_id=user['object_id'],
+                    action='patient.read', resource_type='patient',
+                    resource_id=str(patient_id), outcome='success',
+                )
+                connection.commit()
+                return response
 
     except (CredentialUnavailableError, ClientAuthenticationError):
         logger.error("No se pudo autenticar la conexión a Azure SQL")
@@ -288,38 +303,20 @@ def update_patient(
 
     changes = patient.model_dump(exclude_unset=True)
 
-    # Solo estos nombres de columnas pueden formar parte del SQL.
-    allowed_columns = {
-        "first_name": "first_name",
-        "last_name": "last_name",
-        "birth_date": "birth_date",
-        "phone": "phone",
-    }
-
-    fields = [
-        name for name in allowed_columns
-        if name in changes
-    ]
-
-    assignments = ", ".join(
-        f"{allowed_columns[name]} = ?"
-        for name in fields
-    )
-
-    query = f"""
+    # Marcadores independientes distinguen campo omitido de un teléfono null.
+    query = """
         UPDATE dbo.patients
-        SET {assignments}
-        OUTPUT
-            INSERTED.id,
-            INSERTED.first_name,
-            INSERTED.last_name,
-            INSERTED.birth_date,
-            INSERTED.phone,
-            INSERTED.created_at
+        SET first_name = CASE WHEN ? = 1 THEN ? ELSE first_name END,
+            last_name = CASE WHEN ? = 1 THEN ? ELSE last_name END,
+            birth_date = CASE WHEN ? = 1 THEN ? ELSE birth_date END,
+            phone = CASE WHEN ? = 1 THEN ? ELSE phone END
+        OUTPUT INSERTED.id, INSERTED.first_name, INSERTED.last_name,
+               INSERTED.birth_date, INSERTED.phone, INSERTED.created_at
         WHERE id = ?;
     """
-
-    parameters = [changes[name] for name in fields]
+    parameters = []
+    for name in ('first_name', 'last_name', 'birth_date', 'phone'):
+        parameters.extend((int(name in changes), changes.get(name)))
     parameters.append(str(patient_id))
 
     try:
@@ -344,7 +341,7 @@ def update_patient(
                         tzinfo=timezone.utc
                     ),
                 )
-                
+
                 record_audit_event(
                     connection,
                     actor_object_id=user["object_id"],

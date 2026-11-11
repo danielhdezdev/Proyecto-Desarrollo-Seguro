@@ -12,3 +12,4 @@ class AuditEventResponse(BaseModel):
     resource_id: UUID | None
     outcome: str
     created_at: datetime
+    related_object_id: UUID | None = None

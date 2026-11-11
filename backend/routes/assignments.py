@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from services.audit import record_audit_event
 
 from database.connection import get_connection
+from services.identities import require_active_doctor
 from models.assignment import AssignmentCreate, AssignmentResponse
 from services.auth import get_current_user
 
@@ -54,6 +55,7 @@ def assign_doctor(
     try:
         with closing(get_connection()) as connection:
             with closing(connection.cursor()) as cursor:
+                require_active_doctor(cursor, assignment.doctor_object_id)
                 cursor.execute(
                     query,
                     str(patient_id),
@@ -70,11 +72,12 @@ def assign_doctor(
                         tzinfo=timezone.utc
                     ),
                 )
-                
+
                 record_audit_event(
                     connection,
                     actor_object_id=user["object_id"],
                     action="patient.assign_doctor",
+                    related_object_id=str(assignment.doctor_object_id),
                     resource_type="patient",
                     resource_id=str(patient_id),
                     outcome="success",
@@ -121,4 +124,25 @@ def assign_doctor(
             status_code=503,
             detail="No se pudo completar la asignación",
         ) from None
-        
+
+
+@router.delete('/{patient_id}/assignments/{doctor_object_id}')
+def unassign_doctor(patient_id: UUID, doctor_object_id: UUID,
+                    user: dict = Depends(get_current_user)):
+    if 'admin_app' not in user['roles']:
+        raise HTTPException(403, 'Se requiere el rol admin_app')
+    with closing(get_connection()) as connection:
+        with closing(connection.cursor()) as cursor:
+            cursor.execute("""
+                DELETE FROM dbo.patient_doctor_assignments
+                OUTPUT DELETED.patient_id
+                WHERE patient_id = ? AND doctor_object_id = ?;
+            """, str(patient_id), str(doctor_object_id))
+            if cursor.fetchone() is None:
+                raise HTTPException(404, 'Asignación no encontrada')
+        record_audit_event(connection, actor_object_id=user['object_id'],
+                           action='patient.unassign_doctor', resource_type='patient',
+                           resource_id=str(patient_id), outcome='success',
+                           related_object_id=str(doctor_object_id))
+        connection.commit()
+        return {'message': 'Asignación retirada'}

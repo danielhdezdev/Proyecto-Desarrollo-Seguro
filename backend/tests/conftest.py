@@ -35,3 +35,9 @@ if os.getenv("RUN_AZURE_INTEGRATION") != "1":
         "AZURE_SQL_DATABASE":
             "test-database",
     })
+
+# Protección local HTTP habilitada; sólo se aíslan límites de tiempo e I/O de auditoría.
+os.environ['ALLOWED_HOSTS'] = 'testserver,localhost,127.0.0.1'
+os.environ['RATE_LIMIT_PER_MINUTE'] = '0'
+os.environ['AUDIT_FAILURE_EVENTS_ENABLED'] = '0'
+os.environ['CORS_ORIGINS'] = 'http://localhost:3000,http://127.0.0.1:3000'

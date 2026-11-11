@@ -1,12 +1,16 @@
 import os
+import math
+import time
 from pathlib import Path
 from uuid import UUID
 
 import jwt
 from dotenv import load_dotenv
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import OAuth2AuthorizationCodeBearer
 from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
+
+from services.identities import ensure_active_identity
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -53,7 +57,7 @@ oauth2_scheme = OAuth2AuthorizationCodeBearer(
 )
 
 
-def get_current_user(token: str = Depends(oauth2_scheme)):
+def get_current_user(request: Request, token: str = Depends(oauth2_scheme)):
     try:
         signing_key = jwks_client.get_signing_key_from_jwt(token)
 
@@ -85,6 +89,12 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
         ):
             raise jwt.InvalidTokenError()
 
+        if not isinstance(claims['oid'], str):
+            raise jwt.InvalidTokenError()
+        if isinstance(claims['iat'], bool) or not isinstance(claims['iat'], (int, float)):
+            raise jwt.InvalidTokenError()
+        if not math.isfinite(claims['iat']) or not 0 <= claims['iat'] <= time.time() + 30:
+            raise jwt.InvalidTokenError()
         object_id = str(UUID(claims["oid"]))
 
     except PyJWKClientConnectionError:
@@ -99,6 +109,8 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
             detail="Token inválido o vencido",
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
+
+    request.state.audit_actor = object_id
 
     scopes = claims.get("scp")
 
@@ -141,8 +153,13 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
             detail="El usuario no pertenece a un grupo autorizado",
         )
 
-    return {
+    user = {
         "object_id": object_id,
         "tenant_id": TENANT_ID,
         "roles": roles,
     }
+    # Conservar sólo una identidad criptográficamente verificada para auditoría.
+    request.state.audit_actor = object_id
+    ensure_active_identity(object_id, roles, claims['iat'], claims.get('name'))
+    request.state.user = user
+    return user
