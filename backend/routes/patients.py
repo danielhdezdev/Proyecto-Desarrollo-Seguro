@@ -9,7 +9,7 @@ from azure.identity import CredentialUnavailableError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from database.connection import get_connection
-from models.patient import PatientCreate, PatientResponse
+from models.patient import PatientCreate, PatientResponse, PatientUpdate
 from services.auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -224,3 +224,96 @@ def get_patient(
             status_code=503,
             detail="No se pudo consultar el paciente",
         ) from None
+        
+@router.patch("/{patient_id}", response_model=PatientResponse)
+def update_patient(
+    patient_id: UUID,
+    patient: PatientUpdate,
+    user: dict = Depends(get_current_user),
+):
+    if "recepcion" not in user["roles"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Se requiere el rol recepcion",
+        )
+
+    changes = patient.model_dump(exclude_unset=True)
+
+    # Los nombres de columnas provienen de esta lista fija.
+    allowed_columns = {
+        "first_name": "first_name",
+        "last_name": "last_name",
+        "birth_date": "birth_date",
+        "phone": "phone",
+    }
+
+    fields = [
+        name for name in allowed_columns
+        if name in changes
+    ]
+
+    assignments = ", ".join(
+        f"{allowed_columns[name]} = ?"
+        for name in fields
+    )
+
+    query = f"""
+        UPDATE dbo.patients
+        SET {assignments}
+        OUTPUT
+            INSERTED.id,
+            INSERTED.first_name,
+            INSERTED.last_name,
+            INSERTED.birth_date,
+            INSERTED.phone,
+            INSERTED.created_at
+        WHERE id = ?;
+    """
+
+    parameters = [changes[name] for name in fields]
+    parameters.append(str(patient_id))
+
+    try:
+        with closing(get_connection()) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute(query, *parameters)
+                row = cursor.fetchone()
+
+                if row is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Paciente no encontrado",
+                    )
+
+                response = PatientResponse(
+                    id=str(row[0]),
+                    first_name=row[1],
+                    last_name=row[2],
+                    birth_date=row[3],
+                    phone=row[4],
+                    created_at=row[5].replace(
+                        tzinfo=timezone.utc
+                    ),
+                )
+
+                connection.commit()
+                return response
+
+    except (CredentialUnavailableError, ClientAuthenticationError):
+        logger.error("No se pudo autenticar la conexión a Azure SQL")
+        raise HTTPException(
+            status_code=503,
+            detail="Servicio de datos temporalmente no disponible",
+        ) from None
+
+    except pyodbc.Error as exc:
+        sqlstate = exc.args[0] if exc.args else "unknown"
+        logger.error(
+            "Error al actualizar paciente. SQLSTATE=%s",
+            sqlstate,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudo actualizar el paciente",
+        ) from None
+        
