@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI, HTTPException
 from routes.patients import router as patients_router
 from routes.assignments import router as assignments_router
+from routes.clinical_notes import router as clinical_notes_router
 from services.auth import API_SCOPE, WEB_CLIENT_ID, get_current_user
 
 
@@ -39,3 +40,4 @@ def medico(user: dict = Depends(get_current_user)):
 
 app.include_router(patients_router)
 app.include_router(assignments_router)
+app.include_router(clinical_notes_router)
