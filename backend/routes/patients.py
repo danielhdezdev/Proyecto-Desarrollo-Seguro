@@ -103,22 +103,35 @@ def list_patients(
     offset: int = Query(default=0, ge=0),
     user: dict = Depends(get_current_user),
 ):
-    if "recepcion" not in user["roles"]:
+    roles = user["roles"]
+
+    if "recepcion" not in roles and "medico" not in roles:
         raise HTTPException(
             status_code=403,
-            detail="Se requiere el rol recepcion",
+            detail="Se requiere el rol recepcion o medico",
         )
+
+    can_view_all = int("recepcion" in roles)
 
     query = """
         SELECT
-            id,
-            first_name,
-            last_name,
-            birth_date,
-            phone,
-            created_at
-        FROM dbo.patients
-        ORDER BY created_at DESC, id
+            p.id,
+            p.first_name,
+            p.last_name,
+            p.birth_date,
+            p.phone,
+            p.created_at
+        FROM dbo.patients AS p
+        WHERE (
+            ? = 1
+            OR EXISTS (
+                SELECT 1
+                FROM dbo.patient_doctor_assignments AS a
+                WHERE a.patient_id = p.id
+                  AND a.doctor_object_id = ?
+            )
+        )
+        ORDER BY p.created_at DESC, p.id
         OFFSET ? ROWS
         FETCH NEXT ? ROWS ONLY;
     """
@@ -126,7 +139,13 @@ def list_patients(
     try:
         with closing(get_connection()) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute(query, offset, limit)
+                cursor.execute(
+                    query,
+                    can_view_all,
+                    user["object_id"],
+                    offset,
+                    limit,
+                )
                 rows = cursor.fetchall()
 
                 return [
@@ -160,34 +179,53 @@ def list_patients(
             status_code=503,
             detail="No se pudo consultar la lista de pacientes",
         ) from None
-        
+
+
 @router.get("/{patient_id}", response_model=PatientResponse)
 def get_patient(
     patient_id: UUID,
     user: dict = Depends(get_current_user),
 ):
-    if "recepcion" not in user["roles"]:
+    roles = user["roles"]
+
+    if "recepcion" not in roles and "medico" not in roles:
         raise HTTPException(
             status_code=403,
-            detail="Se requiere el rol recepcion",
+            detail="Se requiere el rol recepcion o medico",
         )
+
+    can_view_all = int("recepcion" in roles)
 
     query = """
         SELECT
-            id,
-            first_name,
-            last_name,
-            birth_date,
-            phone,
-            created_at
-        FROM dbo.patients
-        WHERE id = ?;
+            p.id,
+            p.first_name,
+            p.last_name,
+            p.birth_date,
+            p.phone,
+            p.created_at
+        FROM dbo.patients AS p
+        WHERE p.id = ?
+          AND (
+              ? = 1
+              OR EXISTS (
+                  SELECT 1
+                  FROM dbo.patient_doctor_assignments AS a
+                  WHERE a.patient_id = p.id
+                    AND a.doctor_object_id = ?
+              )
+          );
     """
 
     try:
         with closing(get_connection()) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute(query, str(patient_id))
+                cursor.execute(
+                    query,
+                    str(patient_id),
+                    can_view_all,
+                    user["object_id"],
+                )
                 row = cursor.fetchone()
 
                 if row is None:
@@ -224,7 +262,8 @@ def get_patient(
             status_code=503,
             detail="No se pudo consultar el paciente",
         ) from None
-        
+
+
 @router.patch("/{patient_id}", response_model=PatientResponse)
 def update_patient(
     patient_id: UUID,
@@ -239,7 +278,7 @@ def update_patient(
 
     changes = patient.model_dump(exclude_unset=True)
 
-    # Los nombres de columnas provienen de esta lista fija.
+    # Solo estos nombres de columnas pueden formar parte del SQL.
     allowed_columns = {
         "first_name": "first_name",
         "last_name": "last_name",
@@ -316,4 +355,3 @@ def update_patient(
             status_code=503,
             detail="No se pudo actualizar el paciente",
         ) from None
-        
