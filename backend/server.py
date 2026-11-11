@@ -1,8 +1,37 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 
-app = FastAPI(title="Expedientes clínicos")
+from services.auth import API_SCOPE, WEB_CLIENT_ID, get_current_user
+
+
+app = FastAPI(
+    title="Expedientes clínicos",
+    swagger_ui_init_oauth={
+        "clientId": WEB_CLIENT_ID,
+        "usePkceWithAuthorizationCodeGrant": True,
+        "scopes": [API_SCOPE],
+    },
+    swagger_ui_parameters={
+        "persistAuthorization": False,
+    },
+)
 
 
 @app.get("/")
 def home():
     return {"message": "Servidor funcionando"}
+
+
+@app.get("/auth/me")
+def me(user: dict = Depends(get_current_user)):
+    return user
+
+
+@app.get("/auth/medico")
+def medico(user: dict = Depends(get_current_user)):
+    if "medico" not in user["roles"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Se requiere el rol medico",
+        )
+
+    return {"message": "Permiso médico verificado"}
