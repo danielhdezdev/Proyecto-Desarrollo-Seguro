@@ -1,0 +1,226 @@
+import logging
+from contextlib import closing
+from datetime import timezone
+from uuid import UUID
+
+import pyodbc
+from azure.core.exceptions import ClientAuthenticationError
+from azure.identity import CredentialUnavailableError
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from database.connection import get_connection
+from models.patient import PatientCreate, PatientResponse
+from services.auth import get_current_user
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/patients",
+    tags=["Pacientes"],
+)
+
+
+@router.post(
+    "",
+    response_model=PatientResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_patient(
+    patient: PatientCreate,
+    user: dict = Depends(get_current_user),
+):
+    if "recepcion" not in user["roles"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Se requiere el rol recepcion",
+        )
+
+    query = """
+        INSERT INTO dbo.patients (
+            first_name,
+            last_name,
+            birth_date,
+            phone
+        )
+        OUTPUT
+            INSERTED.id,
+            INSERTED.first_name,
+            INSERTED.last_name,
+            INSERTED.birth_date,
+            INSERTED.phone,
+            INSERTED.created_at
+        VALUES (?, ?, ?, ?);
+    """
+
+    try:
+        with closing(get_connection()) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute(
+                    query,
+                    patient.first_name,
+                    patient.last_name,
+                    patient.birth_date,
+                    patient.phone,
+                )
+                row = cursor.fetchone()
+
+                response = PatientResponse(
+                    id=str(row[0]),
+                    first_name=row[1],
+                    last_name=row[2],
+                    birth_date=row[3],
+                    phone=row[4],
+                    created_at=row[5].replace(
+                        tzinfo=timezone.utc
+                    ),
+                )
+
+                connection.commit()
+                return response
+
+    except (CredentialUnavailableError, ClientAuthenticationError):
+        logger.error("No se pudo autenticar la conexión a Azure SQL")
+        raise HTTPException(
+            status_code=503,
+            detail="Servicio de datos temporalmente no disponible",
+        ) from None
+
+    except pyodbc.Error as exc:
+        sqlstate = exc.args[0] if exc.args else "unknown"
+        logger.error(
+            "Error al registrar paciente. SQLSTATE=%s",
+            sqlstate,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudo completar el registro del paciente",
+        ) from None
+
+
+@router.get("", response_model=list[PatientResponse])
+def list_patients(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    user: dict = Depends(get_current_user),
+):
+    if "recepcion" not in user["roles"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Se requiere el rol recepcion",
+        )
+
+    query = """
+        SELECT
+            id,
+            first_name,
+            last_name,
+            birth_date,
+            phone,
+            created_at
+        FROM dbo.patients
+        ORDER BY created_at DESC, id
+        OFFSET ? ROWS
+        FETCH NEXT ? ROWS ONLY;
+    """
+
+    try:
+        with closing(get_connection()) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute(query, offset, limit)
+                rows = cursor.fetchall()
+
+                return [
+                    PatientResponse(
+                        id=str(row[0]),
+                        first_name=row[1],
+                        last_name=row[2],
+                        birth_date=row[3],
+                        phone=row[4],
+                        created_at=row[5].replace(
+                            tzinfo=timezone.utc
+                        ),
+                    )
+                    for row in rows
+                ]
+
+    except (CredentialUnavailableError, ClientAuthenticationError):
+        logger.error("No se pudo autenticar la conexión a Azure SQL")
+        raise HTTPException(
+            status_code=503,
+            detail="Servicio de datos temporalmente no disponible",
+        ) from None
+
+    except pyodbc.Error as exc:
+        sqlstate = exc.args[0] if exc.args else "unknown"
+        logger.error(
+            "Error al consultar pacientes. SQLSTATE=%s",
+            sqlstate,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudo consultar la lista de pacientes",
+        ) from None
+        
+@router.get("/{patient_id}", response_model=PatientResponse)
+def get_patient(
+    patient_id: UUID,
+    user: dict = Depends(get_current_user),
+):
+    if "recepcion" not in user["roles"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Se requiere el rol recepcion",
+        )
+
+    query = """
+        SELECT
+            id,
+            first_name,
+            last_name,
+            birth_date,
+            phone,
+            created_at
+        FROM dbo.patients
+        WHERE id = ?;
+    """
+
+    try:
+        with closing(get_connection()) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute(query, str(patient_id))
+                row = cursor.fetchone()
+
+                if row is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Paciente no encontrado",
+                    )
+
+                return PatientResponse(
+                    id=str(row[0]),
+                    first_name=row[1],
+                    last_name=row[2],
+                    birth_date=row[3],
+                    phone=row[4],
+                    created_at=row[5].replace(
+                        tzinfo=timezone.utc
+                    ),
+                )
+
+    except (CredentialUnavailableError, ClientAuthenticationError):
+        logger.error("No se pudo autenticar la conexión a Azure SQL")
+        raise HTTPException(
+            status_code=503,
+            detail="Servicio de datos temporalmente no disponible",
+        ) from None
+
+    except pyodbc.Error as exc:
+        sqlstate = exc.args[0] if exc.args else "unknown"
+        logger.error(
+            "Error al consultar un paciente. SQLSTATE=%s",
+            sqlstate,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudo consultar el paciente",
+        ) from None

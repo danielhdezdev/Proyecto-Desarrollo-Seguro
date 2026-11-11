@@ -1,4 +1,5 @@
 from fastapi import Depends, FastAPI, HTTPException
+from routes.patients import router as patients_router
 
 from services.auth import API_SCOPE, WEB_CLIENT_ID, get_current_user
 
@@ -35,3 +36,5 @@ def medico(user: dict = Depends(get_current_user)):
         )
 
     return {"message": "Permiso médico verificado"}
+
+app.include_router(patients_router)
