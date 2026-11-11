@@ -7,6 +7,7 @@ import pyodbc
 from azure.core.exceptions import ClientAuthenticationError
 from azure.identity import CredentialUnavailableError
 from fastapi import APIRouter, Depends, HTTPException, status
+from services.audit import record_audit_event
 
 from database.connection import get_connection
 from models.assignment import AssignmentCreate, AssignmentResponse
@@ -68,6 +69,15 @@ def assign_doctor(
                     assigned_at=row[3].replace(
                         tzinfo=timezone.utc
                     ),
+                )
+                
+                record_audit_event(
+                    connection,
+                    actor_object_id=user["object_id"],
+                    action="patient.assign_doctor",
+                    resource_type="patient",
+                    resource_id=str(patient_id),
+                    outcome="success",
                 )
 
                 connection.commit()

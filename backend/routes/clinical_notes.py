@@ -13,6 +13,7 @@ from models.clinical_note import (
     ClinicalNoteCreate,
     ClinicalNoteResponse,
 )
+from services.audit import record_audit_event, record_denied_event
 from services.auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,12 @@ def create_clinical_note(
     user: dict = Depends(get_current_user),
 ):
     if "medico" not in user["roles"]:
+        record_denied_event(
+            actor_object_id=user["object_id"],
+            action="clinical_note.create",
+            resource_type="patient",
+            resource_id=str(patient_id),
+        )
         raise HTTPException(
             status_code=403,
             detail="Se requiere el rol medico",
@@ -78,6 +85,16 @@ def create_clinical_note(
                 row = cursor.fetchone()
 
                 if row is None:
+                    record_audit_event(
+                        connection,
+                        actor_object_id=user["object_id"],
+                        action="clinical_note.create",
+                        resource_type="patient",
+                        resource_id=str(patient_id),
+                        outcome="denied",
+                    )
+                    connection.commit()
+
                     raise HTTPException(
                         status_code=404,
                         detail="Paciente no encontrado",
@@ -91,6 +108,15 @@ def create_clinical_note(
                     created_at=row[4].replace(
                         tzinfo=timezone.utc
                     ),
+                )
+
+                record_audit_event(
+                    connection,
+                    actor_object_id=user["object_id"],
+                    action="clinical_note.create",
+                    resource_type="clinical_note",
+                    resource_id=str(response.id),
+                    outcome="success",
                 )
 
                 connection.commit()
@@ -113,7 +139,8 @@ def create_clinical_note(
             status_code=503,
             detail="No se pudo registrar la nota clínica",
         ) from None
-        
+
+
 @router.get(
     "/{patient_id}/notes",
     response_model=list[ClinicalNoteResponse],
@@ -125,6 +152,12 @@ def list_clinical_notes(
     user: dict = Depends(get_current_user),
 ):
     if "medico" not in user["roles"]:
+        record_denied_event(
+            actor_object_id=user["object_id"],
+            action="clinical_note.list",
+            resource_type="patient",
+            resource_id=str(patient_id),
+        )
         raise HTTPException(
             status_code=403,
             detail="Se requiere el rol medico",
@@ -167,6 +200,16 @@ def list_clinical_notes(
                 )
 
                 if cursor.fetchone() is None:
+                    record_audit_event(
+                        connection,
+                        actor_object_id=user["object_id"],
+                        action="clinical_note.list",
+                        resource_type="patient",
+                        resource_id=str(patient_id),
+                        outcome="denied",
+                    )
+                    connection.commit()
+
                     raise HTTPException(
                         status_code=404,
                         detail="Paciente no encontrado",
@@ -181,7 +224,7 @@ def list_clinical_notes(
                 )
                 rows = cursor.fetchall()
 
-                return [
+                response = [
                     ClinicalNoteResponse(
                         id=str(row[0]),
                         patient_id=str(row[1]),
@@ -193,6 +236,18 @@ def list_clinical_notes(
                     )
                     for row in rows
                 ]
+
+                record_audit_event(
+                    connection,
+                    actor_object_id=user["object_id"],
+                    action="clinical_note.list",
+                    resource_type="patient",
+                    resource_id=str(patient_id),
+                    outcome="success",
+                )
+
+                connection.commit()
+                return response
 
     except (CredentialUnavailableError, ClientAuthenticationError):
         logger.error("No se pudo autenticar la conexión a Azure SQL")

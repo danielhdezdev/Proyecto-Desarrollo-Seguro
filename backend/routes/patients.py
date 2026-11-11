@@ -7,6 +7,7 @@ import pyodbc
 from azure.core.exceptions import ClientAuthenticationError
 from azure.identity import CredentialUnavailableError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from services.audit import record_audit_event
 
 from database.connection import get_connection
 from models.patient import PatientCreate, PatientResponse, PatientUpdate
@@ -73,6 +74,15 @@ def create_patient(
                     created_at=row[5].replace(
                         tzinfo=timezone.utc
                     ),
+                )
+                
+                record_audit_event(
+                    connection,
+                    actor_object_id=user["object_id"],
+                    action="patient.create",
+                    resource_type="patient",
+                    resource_id=str(response.id),
+                    outcome="success",
                 )
 
                 connection.commit()
@@ -333,6 +343,15 @@ def update_patient(
                     created_at=row[5].replace(
                         tzinfo=timezone.utc
                     ),
+                )
+                
+                record_audit_event(
+                    connection,
+                    actor_object_id=user["object_id"],
+                    action="patient.update",
+                    resource_type="patient",
+                    resource_id=str(response.id),
+                    outcome="success",
                 )
 
                 connection.commit()
