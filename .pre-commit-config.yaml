@@ -1,0 +1,28 @@
+repos:
+  - repo: local
+    hooks:
+      - id: trufflehog
+        name: TruffleHog Secret Scan
+        entry: trufflesecurity/trufflehog:latest filesystem /src --no-update --exclude-paths=/src/.trufflehogignore --results=verified,unknown --fail
+        language: docker_image
+        pass_filenames: false
+        stages: [pre-commit]
+
+  # SUPPLY CHAIN RÁPIDO EN BACKEND (Solo si cambian dependencias Python)
+  - repo: https://github.com/pypa/pip-audit
+    rev: v2.7.3
+    hooks:
+      - id: pip-audit
+        name: Audit Python Dependencies
+        args: ["-r", "backend/requirements.txt"]
+        files: ^backend/(requirements.*\.txt|pyproject\.toml)$
+
+  # SUPPLY CHAIN RÁPIDO EN FRONTEND (Solo si cambia pubspec)
+  - repo: local
+    hooks:
+      - id: flutter-pub-outdated
+        name: Check Flutter Dependencies
+        entry: bash -c 'cd frontend && flutter pub get --enforce-lockfile'
+        language: system
+        files: ^frontend/pubspec\.(yaml|lock)$
+        pass_filenames: false
