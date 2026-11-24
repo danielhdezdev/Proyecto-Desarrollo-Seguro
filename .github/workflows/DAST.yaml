@@ -48,14 +48,24 @@ jobs:
       - name: Levantar API en segundo plano
         working-directory: backend
         env:
-          DATABASE_URL: postgresql://dast_user:dast_password@localhost:5432/app_dast
-          JWT_SECRET: ephemeral-ci-secret-only-for-dast
-          DAST_AUDITOR_EMAIL: ${{ secrets.DAST_AUDITOR_EMAIL }}
-          DAST_AUDITOR_PASSWORD: ${{ secrets.DAST_AUDITOR_PASSWORD }}
+          ENTRA_TENANT_ID: ${{ secrets.ENTRA_TENANT_ID }}
+          ENTRA_API_CLIENT_ID: ${{ secrets.ENTRA_API_CLIENT_ID }}
+          ENTRA_WEB_CLIENT_ID: ${{ secrets.ENTRA_WEB_CLIENT_ID }}
+          ENTRA_API_SCOPE: ${{ secrets.ENTRA_API_SCOPE }}
+          ENTRA_GROUP_MEDICOS_ID: ${{ secrets.ENTRA_GROUP_MEDICOS_ID }}
+          ENTRA_GROUP_RECEPCION_ID: ${{ secrets.ENTRA_GROUP_RECEPCION_ID }}
+          ENTRA_GROUP_AUDITORES_ID: ${{ secrets.ENTRA_GROUP_AUDITORES_ID }}
+          ENTRA_GROUP_ADMIN_APP_ID: ${{ secrets.ENTRA_GROUP_ADMIN_APP_ID }}
+          AZURE_SQL_SERVER: ${{ secrets.AZURE_SQL_SERVER }}
+          AZURE_SQL_DATABASE: ${{ secrets.AZURE_SQL_DATABASE }}
+          CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+          ALLOWED_HOSTS: localhost,127.0.0.1
+          RATE_LIMIT_PER_MINUTE: "10000"
+          AUDIT_FAILURE_EVENTS_ENABLED: "1"
         run: |
-          python -m uvicorn server:app --host 0.0.0.0 --port 8000 > uvicorn.log 2>&1 &
+          python -m uvicorn server:app --host 127.0.0.1 --port 8000 > uvicorn.log 2>&1 &
           sleep 5
-          if ! curl -fs http://localhost:8000/openapi.json > /dev/null; then
+          if ! curl -fs http://127.0.0.1:8000/openapi.json > /dev/null; then
             echo "Error: server:app failed to start. Uvicorn logs:"
             cat uvicorn.log
             exit 1
