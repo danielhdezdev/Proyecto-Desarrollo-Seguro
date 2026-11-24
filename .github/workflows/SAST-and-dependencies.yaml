@@ -1,0 +1,88 @@
+name: DevSecOps - SAST & Dependencias
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+            frontend:
+              - 'frontend/**'
+
+  backend-sast-sca:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.backend == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar herramientas de seguridad Python
+        run: pip install "bandit[sarif]" pip-audit
+
+      - name: SAST con Bandit (Python)
+        run: |
+          bandit -r backend/ -x backend/tests -f sarif -o bandit.sarif --severity-level medium
+        continue-on-error: true
+        id: bandit
+
+      - name: Subir evidencia SARIF de Bandit a GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: bandit.sarif
+
+      - name: Auditoría de dependencias con pip-audit
+        run: pip-audit -r backend/requirements.txt
+
+      - name: Bloquear PR si Bandit detectó hallazgos
+        if: steps.bandit.outcome == 'failure'
+        run: exit 1
+
+  frontend-sast-sca:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Instalar dependencias de Flutter (Lockfile estricto)
+        working-directory: frontend
+        run: flutter pub get --enforce-lockfile
+
+      - name: SAST / Análisis estático en Dart y Flutter
+        working-directory: frontend
+        run: flutter analyze --fatal-infos
+
+      - name: Auditoría de dependencias (pubspec.lock) con OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@v1.9.1
+        with:
+          scan-args: |-
+            --lockfile=frontend/pubspec.lock
