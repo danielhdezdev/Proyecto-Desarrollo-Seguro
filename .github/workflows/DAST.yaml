@@ -53,9 +53,13 @@ jobs:
           DAST_AUDITOR_EMAIL: ${{ secrets.DAST_AUDITOR_EMAIL }}
           DAST_AUDITOR_PASSWORD: ${{ secrets.DAST_AUDITOR_PASSWORD }}
         run: |
-          uvicorn main:app --host 0.0.0.0 --port 8000 &
+          python -m uvicorn server:app --host 0.0.0.0 --port 8000 > uvicorn.log 2>&1 &
           sleep 5
-          curl -f http://localhost:8000/openapi.json > /dev/null
+          if ! curl -fs http://localhost:8000/openapi.json > /dev/null; then
+            echo "Error: server:app failed to start. Uvicorn logs:"
+            cat uvicorn.log
+            exit 1
+          fi
 
       - name: Obtener sesión autenticada y enmascarar token
         id: auth
