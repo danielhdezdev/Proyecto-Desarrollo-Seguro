@@ -115,7 +115,7 @@ jobs:
             ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
             -t /zap/wrk/openapi.json \
             -f openapi \
-            -O http://localhost:8000 \
+            -O http://127.0.0.1:8000 \
             -r reports/zap-report.html \
             -J reports/zap-report.json \
             -z "-config replacer.full_list(0).description=AuthHeader \
