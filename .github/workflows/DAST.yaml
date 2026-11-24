@@ -71,23 +71,32 @@ jobs:
             exit 1
           fi
 
-      - name: Obtener sesión autenticada y enmascarar token
+      - name: Obtener token de Microsoft Entra ID y enmascarar
         id: auth
         env:
+          TENANT_ID: ${{ secrets.ENTRA_TENANT_ID }}
+          CLIENT_ID: ${{ secrets.ENTRA_WEB_CLIENT_ID }}
+          SCOPE: ${{ secrets.ENTRA_API_SCOPE }}
           EMAIL: ${{ secrets.DAST_AUDITOR_EMAIL }}
           PASSWORD: ${{ secrets.DAST_AUDITOR_PASSWORD }}
         run: |
-          # Ajusta la ruta (/auth/login) y el campo (.access_token) según el contrato de Dany e Integrante 2
-          TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
-            -H "Content-Type: application/json" \
-            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | jq -r '.access_token')
+          RESPONSE=$(curl -s -X POST "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "client_id=$CLIENT_ID" \
+            --data-urlencode "scope=$SCOPE" \
+            --data-urlencode "username=$EMAIL" \
+            --data-urlencode "password=$PASSWORD" \
+            --data-urlencode "grant_type=password")
+
+          TOKEN=$(echo "$RESPONSE" | jq -r '.access_token')
 
           if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
-            echo "Error: No se pudo obtener el token de sesión para ZAP"
+            echo "Error obtaining Entra ID token:"
+            echo "$RESPONSE" | jq -r '.error, .error_description'
             exit 1
           fi
 
-          # Oculta el token en todos los logs posteriores de GitHub Actions
+          # Mask the token so it never appears in GitHub Actions logs
           echo "::add-mask::$TOKEN"
           echo "token=$TOKEN" >> $GITHUB_OUTPUT
 
