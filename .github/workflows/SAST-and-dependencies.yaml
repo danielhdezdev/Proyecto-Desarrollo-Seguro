@@ -50,11 +50,13 @@ jobs:
         continue-on-error: true
         id: bandit
 
-      - name: Subir evidencia SARIF de Bandit a GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Guardar evidencia SARIF de Bandit (Artifact)
+        uses: actions/upload-artifact@v4
         if: always()
         with:
-          sarif_file: bandit.sarif
+          name: bandit-sast-report
+          path: bandit.sarif
+          retention-days: 30
 
       - name: Auditoría de dependencias con pip-audit
         run: pip-audit -r backend/requirements.txt
