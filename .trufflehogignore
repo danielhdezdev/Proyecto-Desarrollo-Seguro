@@ -1,0 +1,7 @@
+^/src/\.git/
+^/src/venv/
+^/src/\.venv/
+__pycache__/
+\.pyc$
+^/src/frontend/\.dart_tool/
+^/src/frontend/build/

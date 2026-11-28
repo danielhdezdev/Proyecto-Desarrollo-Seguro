@@ -48,4 +48,19 @@ Los archivos de las carpetas del backend están vacíos para iniciar el desarrol
 
 Trabajar en ramas por funcionalidad e integrar los cambios a `main` mediante pull requests.
 
+Antes de realizar el primer commit, instalar y activar el hook obligatorio de pre-commit:
+
+```powershell
+py -m pip install pre-commit
+py -m pre_commit install
+```
+
+El hook debe ejecutarse en todos los commits y valida secretos con TruffleHog, además de auditar dependencias según los archivos modificados. No omitir la validación con `git commit --no-verify`.
+
+Para ejecutar las validaciones manualmente sobre todos los archivos:
+
+```powershell
+py -m pre_commit run --all-files
+```
+
 No subir `.venv`, archivos `.env`, contraseñas ni tokens. Utilizar exclusivamente datos ficticios.

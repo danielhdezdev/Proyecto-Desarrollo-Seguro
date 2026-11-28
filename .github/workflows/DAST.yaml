@@ -1,0 +1,153 @@
+name: DevSecOps - DAST Autenticado (OWASP ZAP)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: # Permite lanzarlo manualmente para pruebas de coordinación
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  zap-authenticated-scan:
+    runs-on: ubuntu-latest
+    # Levanta PostgreSQL efímero para que el backend funcione durante la auditoría
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dast_user
+          POSTGRES_PASSWORD: dast_password
+          POSTGRES_DB: app_dast
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Python e instalar backend
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependencias y preparar entorno de prueba
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          # Aquí Dany ejecuta migraciones y el script de seed con el usuario auditor
+          # python scripts/seed_dast.py
+
+      - name: Levantar API en segundo plano
+        working-directory: backend
+        env:
+          ENTRA_TENANT_ID: ${{ secrets.ENTRA_TENANT_ID }}
+          ENTRA_API_CLIENT_ID: ${{ secrets.ENTRA_API_CLIENT_ID }}
+          ENTRA_WEB_CLIENT_ID: ${{ secrets.ENTRA_WEB_CLIENT_ID }}
+          ENTRA_API_SCOPE: ${{ secrets.ENTRA_API_SCOPE }}
+          ENTRA_GROUP_MEDICOS_ID: ${{ secrets.ENTRA_GROUP_MEDICOS_ID }}
+          ENTRA_GROUP_RECEPCION_ID: ${{ secrets.ENTRA_GROUP_RECEPCION_ID }}
+          ENTRA_GROUP_AUDITORES_ID: ${{ secrets.ENTRA_GROUP_AUDITORES_ID }}
+          ENTRA_GROUP_ADMIN_APP_ID: ${{ secrets.ENTRA_GROUP_ADMIN_APP_ID }}
+          AZURE_SQL_SERVER: ${{ secrets.AZURE_SQL_SERVER }}
+          AZURE_SQL_DATABASE: ${{ secrets.AZURE_SQL_DATABASE }}
+          CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+          ALLOWED_HOSTS: localhost,127.0.0.1
+          RATE_LIMIT_PER_MINUTE: "10000"
+          AUDIT_FAILURE_EVENTS_ENABLED: "1"
+        run: |
+          python -m uvicorn server:app --host 127.0.0.1 --port 8000 > uvicorn.log 2>&1 &
+          sleep 5
+          if ! curl -fs http://127.0.0.1:8000/openapi.json > /dev/null; then
+            echo "Error: server:app failed to start. Uvicorn logs:"
+            cat uvicorn.log
+            exit 1
+          fi
+
+      - name: Obtener token de Microsoft Entra ID y enmascarar
+        id: auth
+        env:
+          TENANT_ID: ${{ secrets.ENTRA_TENANT_ID }}
+          CLIENT_ID: ${{ secrets.ENTRA_WEB_CLIENT_ID }}
+          SCOPE: ${{ secrets.ENTRA_API_SCOPE }}
+          EMAIL: ${{ secrets.DAST_AUDITOR_EMAIL }}
+          PASSWORD: ${{ secrets.DAST_AUDITOR_PASSWORD }}
+        run: |
+          RESPONSE=$(curl -s -X POST "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "client_id=$CLIENT_ID" \
+            --data-urlencode "scope=$SCOPE" \
+            --data-urlencode "username=$EMAIL" \
+            --data-urlencode "password=$PASSWORD" \
+            --data-urlencode "grant_type=password")
+
+          TOKEN=$(echo "$RESPONSE" | jq -r '.access_token')
+
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "Error obtaining Entra ID token:"
+            echo "$RESPONSE" | jq -r '.error, .error_description'
+            exit 1
+          fi
+
+          # Mask the token so it never appears in GitHub Actions logs
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> $GITHUB_OUTPUT
+
+      - name: Ejecutar OWASP ZAP API Scan en rutas protegidas
+        env:
+          AUTH_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          mkdir -p zap-reports
+          chmod 777 zap-reports
+
+          # --network="host" permite que el contenedor ZAP acceda directo a localhost:8000
+          # -z inyecta la cabecera Authorization: Bearer <TOKEN> en todas las peticiones
+          docker run --rm --network="host" \
+            -v "$(pwd)/backend/openapi.json:/zap/wrk/openapi.json:ro" \
+            -v "$(pwd)/zap-reports:/zap/wrk/reports:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
+            -t /zap/wrk/openapi.json \
+            -f openapi \
+            -O http://127.0.0.1:8000 \
+            -I \
+            -m 3 \
+            -r reports/zap-report.html \
+            -J reports/zap-report.json \
+            -z "-config replacer.full_list(0).description=AuthHeader \
+                -config replacer.full_list(0).enabled=true \
+                -config replacer.full_list(0).matchtype=REQ_HEADER \
+                -config replacer.full_list(0).matchstr=Authorization \
+                -config replacer.full_list(0).regex=false \
+                -config replacer.full_list(0).replacement='Bearer ${AUTH_TOKEN}' \
+                -config scanner.maxRuleDurationInMins=1 \
+                -config scanner.maxScanDurationInMins=5 \
+                -config scanner.threadPerHost=10"
+        continue-on-error: true
+        id: zap
+
+      - name: Guardar reporte de auditoría como evidencia cifrada (Artifact)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owasp-zap-authenticated-report
+          path: zap-reports/
+          retention-days: 30
+
+      - name: Verificar que ZAP realmente autenticó y bloquear si hay alertas críticas
+        run: |
+          # Verifica que no todas las respuestas hayan sido 401/403
+          if grep -q '"code": "401"' zap-reports/zap-report.json && ! grep -q '"code": "200"' zap-reports/zap-report.json; then
+            echo "Fallo de coordinación: ZAP recibió solo 401 Unauthorized. Revisa el formato del token."
+            exit 1
+          fi
+          # Falla el job si ZAP salió con código de error (alertas de riesgo alto/medio)
+          if [ "${{ steps.zap.outcome }}" == "failure" ]; then
+            exit 1
+          fi
