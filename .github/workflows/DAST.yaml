@@ -116,6 +116,7 @@ jobs:
             -t /zap/wrk/openapi.json \
             -f openapi \
             -O http://127.0.0.1:8000 \
+            -I \
             -m 3 \
             -r reports/zap-report.html \
             -J reports/zap-report.json \
