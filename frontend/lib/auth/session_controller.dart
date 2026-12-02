@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
+import '../api/clinic_api.dart';
 import '../models/current_user.dart';
 
 class SessionController extends ChangeNotifier {
@@ -8,6 +9,7 @@ class SessionController extends ChangeNotifier {
     this.startAction,
     this.signInAction,
     this.signOutAction,
+    this.clinic,
     CurrentUser? initialUser,
   }) : user = initialUser,
        ready = startAction == null;
@@ -15,6 +17,7 @@ class SessionController extends ChangeNotifier {
   final Future<CurrentUser?> Function()? startAction;
   final Future<CurrentUser?> Function()? signInAction;
   final Future<void> Function()? signOutAction;
+  final ClinicApi? clinic;
 
   CurrentUser? user;
   String? error;

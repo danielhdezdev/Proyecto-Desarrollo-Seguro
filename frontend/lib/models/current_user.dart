@@ -34,11 +34,13 @@ class CurrentUser {
 
 class RoleSection {
   const RoleSection({
+    required this.id,
     required this.role,
     required this.title,
     required this.detail,
   });
 
+  final String id;
   final String role;
   final String title;
   final String detail;
@@ -46,36 +48,43 @@ class RoleSection {
 
 const roleSections = <RoleSection>[
   RoleSection(
+    id: 'patients',
     role: 'recepcion',
     title: 'Pacientes',
     detail: 'Alta, consulta y datos de contacto.',
   ),
   RoleSection(
+    id: 'appointments',
     role: 'recepcion',
     title: 'Citas',
     detail: 'Agenda, reserva y cancelación.',
   ),
   RoleSection(
+    id: 'records',
     role: 'medico',
     title: 'Expedientes asignados',
     detail: 'Pacientes y notas de tus asignaciones.',
   ),
   RoleSection(
+    id: 'schedule',
     role: 'medico',
     title: 'Agenda',
     detail: 'Citas propias. Una cita no abre el expediente.',
   ),
   RoleSection(
+    id: 'assignments',
     role: 'admin_app',
     title: 'Asignaciones',
     detail: 'Relación entre médico y paciente.',
   ),
   RoleSection(
+    id: 'users',
     role: 'admin_app',
     title: 'Usuarios',
     detail: 'Estado local de las cuentas. Sin notas clínicas.',
   ),
   RoleSection(
+    id: 'audit',
     role: 'auditor',
     title: 'Auditoría',
     detail: 'Metadatos de acceso. Sin contenido de notas.',

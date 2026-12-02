@@ -43,7 +43,7 @@ class _ClinicaAppState extends State<ClinicaApp> {
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : session.user == null
           ? LoginScreen(session: session)
-          : RoleShell(session: session),
+          : RoleShell(key: ValueKey(session.user!.objectId), session: session),
     );
   }
 }
