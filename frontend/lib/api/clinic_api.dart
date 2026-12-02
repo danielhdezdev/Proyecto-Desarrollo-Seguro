@@ -196,6 +196,10 @@ class ClinicApi {
     return NoteCorrection.fromJson(json);
   }
 
+  Future<List<AuditEvent>> listAuditEvents({int offset = 0}) {
+    return _list('/audit/events', offset, (json) => AuditEvent.fromJson(json));
+  }
+
   Future<Appointment> cancelAppointment(String id) async {
     final json = await client.sendJson('POST', '/appointments/$id/cancel');
     return Appointment.fromJson(json);
