@@ -43,7 +43,7 @@ flutter pub get
 flutter run -d chrome --web-port 3000
 ```
 
-Abrir http://localhost:3000. Ese origen es el redirect registrado y el que permite CORS. El inicio de sesión todavía no está en esta rama.
+Abrir http://localhost:3000 e iniciar sesión con una cuenta de rol. La cuenta `.dev` se usa solo en la terminal.
 
 Si Chrome no está instalado, el mismo puerto sirve en Edge:
 

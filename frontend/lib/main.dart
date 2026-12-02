@@ -1,7 +1,19 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'auth/entra_session.dart';
+import 'auth/session_controller.dart';
 
-void main() {
-  runApp(const ClinicaApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final entra = EntraSession();
+  runApp(
+    ClinicaApp(
+      session: SessionController(
+        startAction: entra.restore,
+        signInAction: entra.signIn,
+        signOutAction: entra.signOut,
+      ),
+    ),
+  );
 }
