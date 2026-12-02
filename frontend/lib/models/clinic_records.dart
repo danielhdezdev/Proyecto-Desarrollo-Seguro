@@ -77,6 +77,62 @@ class Appointment {
   }
 }
 
+class AppUser {
+  const AppUser({
+    required this.objectId,
+    required this.isActive,
+    required this.isDoctor,
+    this.displayName,
+    this.lastSeenAt,
+  });
+
+  final String objectId;
+  final String? displayName;
+  final bool isActive;
+  final bool isDoctor;
+  final DateTime? lastSeenAt;
+
+  String get label {
+    final name = displayName?.trim();
+    if (name == null || name.isEmpty) return objectId;
+    return name;
+  }
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    final seen = json['last_seen_at'];
+    return AppUser(
+      objectId: json['object_id'] as String,
+      displayName: json['display_name'] as String?,
+      isActive: json['is_active'] as bool,
+      isDoctor: json['is_doctor'] as bool,
+      lastSeenAt: seen is String ? DateTime.parse(seen) : null,
+    );
+  }
+}
+
+class Assignment {
+  const Assignment({
+    required this.patientId,
+    required this.doctorObjectId,
+    required this.assignedByObjectId,
+    required this.assignedAt,
+  });
+
+  final String patientId;
+  final String doctorObjectId;
+  final String assignedByObjectId;
+  final DateTime assignedAt;
+
+  factory Assignment.fromJson(Map<String, dynamic> json) {
+    return Assignment(
+      patientId: json['patient_id'] as String,
+      doctorObjectId: json['doctor_object_id'] as String,
+      assignedByObjectId: json['assigned_by_object_id'] as String,
+      assignedAt: DateTime.parse(json['assigned_at'] as String),
+    );
+  }
+}
+
 const clinicPageSize = 20;
 
 bool hasAnotherPage(int count) => count == clinicPageSize;
