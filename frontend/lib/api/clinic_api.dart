@@ -1,0 +1,119 @@
+import '../models/clinic_records.dart';
+import 'api_client.dart';
+import 'api_time.dart';
+
+class ClinicApi {
+  ClinicApi(this.client);
+
+  final ApiClient client;
+
+  Future<List<Patient>> listPatients({int offset = 0}) {
+    return _list('/patients', offset, (json) => Patient.fromJson(json));
+  }
+
+  Future<Patient> createPatient({
+    required String firstName,
+    required String lastName,
+    required String birthDate,
+    String? phone,
+  }) async {
+    final body = <String, dynamic>{
+      'first_name': firstName.trim(),
+      'last_name': lastName.trim(),
+      'birth_date': birthDate,
+    };
+    final trimmedPhone = phone?.trim();
+    if (trimmedPhone != null && trimmedPhone.isNotEmpty) {
+      body['phone'] = trimmedPhone;
+    }
+    final json = await client.sendJson('POST', '/patients', body: body);
+    return Patient.fromJson(json);
+  }
+
+  Future<Patient> updatePatient(
+    String id, {
+    String? firstName,
+    String? lastName,
+    String? birthDate,
+    String? phone,
+    bool clearPhone = false,
+  }) async {
+    final body = <String, dynamic>{};
+    if (firstName != null) body['first_name'] = firstName.trim();
+    if (lastName != null) body['last_name'] = lastName.trim();
+    if (birthDate != null) body['birth_date'] = birthDate;
+    if (clearPhone) {
+      body['phone'] = null;
+    } else if (phone != null && phone.trim().isNotEmpty) {
+      body['phone'] = phone.trim();
+    }
+    final json = await client.sendJson('PATCH', '/patients/$id', body: body);
+    return Patient.fromJson(json);
+  }
+
+  Future<List<Doctor>> listDoctors({int offset = 0}) {
+    return _list('/directory/doctors', offset, (json) => Doctor.fromJson(json));
+  }
+
+  Future<List<Patient>> listAllPatients() => _collect(listPatients);
+
+  Future<List<Doctor>> listAllDoctors() => _collect(listDoctors);
+
+  Future<List<T>> _collect<T>(
+    Future<List<T>> Function({int offset}) load,
+  ) async {
+    final all = <T>[];
+    while (all.length < 100) {
+      final page = await load(offset: all.length);
+      all.addAll(page);
+      if (!hasAnotherPage(page.length)) break;
+    }
+    return all;
+  }
+
+  Future<List<Appointment>> listAppointments({int offset = 0}) {
+    return _list('/appointments', offset, (json) => Appointment.fromJson(json));
+  }
+
+  Future<Appointment> createAppointment({
+    required String patientId,
+    required String doctorObjectId,
+    required DateTime startsAt,
+    required DateTime endsAt,
+  }) async {
+    final json = await client.sendJson(
+      'POST',
+      '/appointments',
+      body: {
+        'patient_id': patientId,
+        'doctor_object_id': doctorObjectId,
+        'starts_at': formatApiDateTime(startsAt),
+        'ends_at': formatApiDateTime(endsAt),
+      },
+    );
+    return Appointment.fromJson(json);
+  }
+
+  Future<Appointment> cancelAppointment(String id) async {
+    final json = await client.sendJson('POST', '/appointments/$id/cancel');
+    return Appointment.fromJson(json);
+  }
+
+  Future<List<T>> _list<T>(
+    String path,
+    int offset,
+    T Function(Map<String, dynamic>) decode,
+  ) async {
+    final rows = await client.getList(
+      path,
+      query: {'limit': '$clinicPageSize', 'offset': '$offset'},
+    );
+    return [
+      for (final row in rows)
+        if (row is Map<String, dynamic>)
+          decode(row)
+        else if (row is Map)
+          decode(Map<String, dynamic>.from(row)),
+    ];
+  }
+}

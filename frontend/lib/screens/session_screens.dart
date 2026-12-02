@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../auth/session_controller.dart';
 import '../models/current_user.dart';
 import '../widgets/section_card.dart';
+import 'appointments_screen.dart';
+import 'patients_screen.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key, required this.session});
@@ -75,6 +77,7 @@ class RoleShell extends StatelessWidget {
         children: [
           for (final section in visible)
             SectionCard(
+              onTap: _openSection(context, section),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -90,5 +93,22 @@ class RoleShell extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  VoidCallback? _openSection(BuildContext context, RoleSection section) {
+    final clinic = session.clinic;
+    final user = session.user;
+    if (clinic == null || user == null || !user.hasRole('recepcion')) {
+      return null;
+    }
+    final Widget? page = switch (section.id) {
+      'patients' => PatientsScreen(clinic: clinic),
+      'appointments' => AppointmentsScreen(clinic: clinic),
+      _ => null,
+    };
+    if (page == null) return null;
+    return () {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    };
   }
 }

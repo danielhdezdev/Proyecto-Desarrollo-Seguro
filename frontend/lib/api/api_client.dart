@@ -55,9 +55,23 @@ class ApiClient {
     throw const ApiException(200, message: 'Respuesta inesperada');
   }
 
-  Future<Map<String, dynamic>> getJson(String path) async {
-    final response = await _send('GET', path);
+  Future<Map<String, dynamic>> getJson(
+    String path, {
+    Map<String, String>? query,
+  }) async {
+    final response = await _send('GET', path, query: query);
     return _object(response);
+  }
+
+  Future<List<Object?>> getList(
+    String path, {
+    Map<String, String>? query,
+  }) async {
+    final response = await _send('GET', path, query: query);
+    if (response.body.isEmpty) return const [];
+    final decoded = jsonDecode(response.body);
+    if (decoded is List) return decoded;
+    throw ApiException(response.statusCode, message: 'Respuesta inesperada');
   }
 
   Future<Map<String, dynamic>> sendJson(
@@ -73,6 +87,7 @@ class ApiClient {
   Future<http.Response> _send(
     String method,
     String path, {
+    Map<String, String>? query,
     Map<String, dynamic>? body,
     bool retried = false,
   }) async {
@@ -83,7 +98,7 @@ class ApiClient {
       headers['Authorization'] = 'Bearer $token';
     }
     final streamed = await _client.send(
-      http.Request(method, baseUri.replace(path: path))
+      http.Request(method, baseUri.replace(path: path, queryParameters: query))
         ..headers.addAll(headers)
         ..body = body == null ? '' : jsonEncode(body),
     );
@@ -96,7 +111,13 @@ class ApiClient {
       try {
         final renewed = await renewAccessToken!();
         if (renewed) {
-          return await _send(method, path, body: body, retried: true);
+          return await _send(
+            method,
+            path,
+            query: query,
+            body: body,
+            retried: true,
+          );
         }
       } finally {
         _renewing = false;

@@ -14,6 +14,8 @@ class EntraSession {
   }
 
   final ApiClient _api;
+
+  ApiClient get api => _api;
   bool _started = false;
 
   static const _options = OidcPlatformSpecificOptions(
