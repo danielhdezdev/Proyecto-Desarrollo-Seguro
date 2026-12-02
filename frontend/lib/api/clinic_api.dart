@@ -94,6 +94,44 @@ class ClinicApi {
     return Appointment.fromJson(json);
   }
 
+  Future<List<AppUser>> listUsers({int offset = 0}) {
+    return _list('/admin/users', offset, (json) => AppUser.fromJson(json));
+  }
+
+  Future<AppUser> setUserActive(
+    String objectId, {
+    required bool isActive,
+  }) async {
+    final json = await client.sendJson(
+      'PATCH',
+      '/admin/users/$objectId',
+      body: {'is_active': isActive},
+    );
+    return AppUser.fromJson(json);
+  }
+
+  Future<Assignment> assignDoctor({
+    required String patientId,
+    required String doctorObjectId,
+  }) async {
+    final json = await client.sendJson(
+      'POST',
+      '/patients/$patientId/assignments',
+      body: {'doctor_object_id': doctorObjectId},
+    );
+    return Assignment.fromJson(json);
+  }
+
+  Future<void> unassignDoctor({
+    required String patientId,
+    required String doctorObjectId,
+  }) async {
+    await client.sendJson(
+      'DELETE',
+      '/patients/$patientId/assignments/$doctorObjectId',
+    );
+  }
+
   Future<Appointment> cancelAppointment(String id) async {
     final json = await client.sendJson('POST', '/appointments/$id/cancel');
     return Appointment.fromJson(json);

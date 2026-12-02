@@ -4,7 +4,9 @@ import '../auth/session_controller.dart';
 import '../models/current_user.dart';
 import '../widgets/section_card.dart';
 import 'appointments_screen.dart';
+import 'assignments_screen.dart';
 import 'patients_screen.dart';
+import 'users_screen.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key, required this.session});
@@ -98,12 +100,21 @@ class RoleShell extends StatelessWidget {
   VoidCallback? _openSection(BuildContext context, RoleSection section) {
     final clinic = session.clinic;
     final user = session.user;
-    if (clinic == null || user == null || !user.hasRole('recepcion')) {
-      return null;
-    }
+    if (clinic == null || user == null) return null;
     final Widget? page = switch (section.id) {
-      'patients' => PatientsScreen(clinic: clinic),
-      'appointments' => AppointmentsScreen(clinic: clinic),
+      'patients' when user.hasRole('recepcion') => PatientsScreen(
+        clinic: clinic,
+      ),
+      'appointments' when user.hasRole('recepcion') => AppointmentsScreen(
+        clinic: clinic,
+      ),
+      'users' when user.hasRole('admin_app') => UsersScreen(
+        clinic: clinic,
+        currentObjectId: user.objectId,
+      ),
+      'assignments' when user.hasRole('admin_app') => AssignmentsScreen(
+        clinic: clinic,
+      ),
       _ => null,
     };
     if (page == null) return null;
