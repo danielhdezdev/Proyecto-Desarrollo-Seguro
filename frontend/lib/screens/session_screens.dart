@@ -6,6 +6,8 @@ import '../widgets/section_card.dart';
 import 'appointments_screen.dart';
 import 'assignments_screen.dart';
 import 'patients_screen.dart';
+import 'records_screen.dart';
+import 'schedule_screen.dart';
 import 'users_screen.dart';
 
 class LoginScreen extends StatelessWidget {
@@ -113,6 +115,13 @@ class RoleShell extends StatelessWidget {
         currentObjectId: user.objectId,
       ),
       'assignments' when user.hasRole('admin_app') => AssignmentsScreen(
+        clinic: clinic,
+      ),
+      'records' when user.hasRole('medico') => AssignedRecordsScreen(
+        clinic: clinic,
+        currentObjectId: user.objectId,
+      ),
+      'schedule' when user.hasRole('medico') => DoctorScheduleScreen(
         clinic: clinic,
       ),
       _ => null,

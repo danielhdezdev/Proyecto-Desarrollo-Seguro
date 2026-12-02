@@ -132,6 +132,70 @@ class ClinicApi {
     );
   }
 
+  Future<List<ClinicalNote>> listNotes(String patientId, {int offset = 0}) {
+    return _list(
+      '/patients/$patientId/notes',
+      offset,
+      (json) => ClinicalNote.fromJson(json),
+    );
+  }
+
+  Future<ClinicalNote?> findNote(String patientId, String noteId) async {
+    var offset = 0;
+    while (offset < 100) {
+      final page = await listNotes(patientId, offset: offset);
+      for (final note in page) {
+        if (note.id == noteId) return note;
+      }
+      if (!hasAnotherPage(page.length)) return null;
+      offset += page.length;
+    }
+    return null;
+  }
+
+  Future<ClinicalNote> createNote(
+    String patientId, {
+    required String content,
+  }) async {
+    final json = await client.sendJson(
+      'POST',
+      '/patients/$patientId/notes',
+      body: {'content': content.trim()},
+    );
+    return ClinicalNote.fromJson(json);
+  }
+
+  Future<List<NoteCorrection>> listCorrections(
+    String patientId,
+    String noteId, {
+    int offset = 0,
+  }) {
+    return _list(
+      '/patients/$patientId/notes/$noteId/corrections',
+      offset,
+      (json) => NoteCorrection.fromJson(json),
+    );
+  }
+
+  Future<NoteCorrection> createCorrection(
+    String patientId,
+    String noteId, {
+    required String content,
+    required String reason,
+    required int expectedRevision,
+  }) async {
+    final json = await client.sendJson(
+      'POST',
+      '/patients/$patientId/notes/$noteId/corrections',
+      body: {
+        'content': content.trim(),
+        'reason': reason.trim(),
+        'expected_revision': expectedRevision,
+      },
+    );
+    return NoteCorrection.fromJson(json);
+  }
+
   Future<Appointment> cancelAppointment(String id) async {
     final json = await client.sendJson('POST', '/appointments/$id/cancel');
     return Appointment.fromJson(json);
