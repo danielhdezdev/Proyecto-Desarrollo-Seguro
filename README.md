@@ -2,7 +2,7 @@
 
 Proyecto académico de Desarrollo de Software Seguro.
 
-Backend en Python con FastAPI. Frontend previsto en Flutter Web. La integración con Microsoft Entra ID y Azure SQL está pendiente.
+Backend en Python con FastAPI. Frontend en Flutter Web. La integración con Microsoft Entra ID y Azure SQL está en el backend; el cliente OIDC del navegador sigue en una rama posterior.
 
 ## Requisitos
 
@@ -33,6 +33,24 @@ La documentación automática de la API está en http://127.0.0.1:8000/docs.
 
 Para detener el servidor, presionar `Ctrl+C`.
 
+## Iniciar el frontend en Windows
+
+En otra terminal, desde la raíz del proyecto:
+
+```powershell
+cd frontend
+flutter pub get
+flutter run -d chrome --web-port 3000
+```
+
+Abrir http://localhost:3000. Ese origen es el redirect registrado y el que permite CORS. El inicio de sesión todavía no está en esta rama.
+
+Si Chrome no está instalado, el mismo puerto sirve en Edge:
+
+```powershell
+flutter run -d edge --web-port 3000
+```
+
 ## Estructura inicial
 
 - `backend/server.py`: servidor básico.
@@ -40,9 +58,7 @@ Para detener el servidor, presionar `Ctrl+C`.
 - `backend/models/`: modelos de datos.
 - `backend/services/`: lógica del negocio e integración de identidad.
 - `backend/database/`: conexión y acceso a la base de datos.
-- `frontend/`: espacio reservado para el equipo de Flutter.
-
-Los archivos de las carpetas del backend están vacíos para iniciar el desarrollo.
+- `frontend/`: aplicación Flutter Web.
 
 ## Trabajo con Git
 
