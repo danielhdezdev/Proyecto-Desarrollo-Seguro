@@ -133,6 +133,76 @@ class Assignment {
   }
 }
 
+class ClinicalNote {
+  const ClinicalNote({
+    required this.id,
+    required this.patientId,
+    required this.authorObjectId,
+    required this.content,
+    required this.effectiveContent,
+    required this.revisionNumber,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String patientId;
+  final String authorObjectId;
+  final String content;
+  final String effectiveContent;
+  final int revisionNumber;
+  final DateTime createdAt;
+
+  bool get hasCorrection => effectiveContent != content || revisionNumber > 0;
+
+  factory ClinicalNote.fromJson(Map<String, dynamic> json) {
+    final content = json['content'] as String;
+    final effective = json['effective_content'];
+    final revision = json['revision_number'];
+    return ClinicalNote(
+      id: json['id'] as String,
+      patientId: json['patient_id'] as String,
+      authorObjectId: json['author_object_id'] as String,
+      content: content,
+      effectiveContent: effective is String ? effective : content,
+      revisionNumber: revision is int ? revision : 0,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
+}
+
+class NoteCorrection {
+  const NoteCorrection({
+    required this.id,
+    required this.noteId,
+    required this.revisionNumber,
+    required this.authorObjectId,
+    required this.content,
+    required this.reason,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String noteId;
+  final int revisionNumber;
+  final String authorObjectId;
+  final String content;
+  final String reason;
+  final DateTime createdAt;
+
+  factory NoteCorrection.fromJson(Map<String, dynamic> json) {
+    final revision = json['revision_number'];
+    return NoteCorrection(
+      id: json['id'] as String,
+      noteId: json['note_id'] as String,
+      revisionNumber: revision is int ? revision : 0,
+      authorObjectId: json['author_object_id'] as String,
+      content: json['content'] as String,
+      reason: json['reason'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
+}
+
 const clinicPageSize = 20;
 
 bool hasAnotherPage(int count) => count == clinicPageSize;
