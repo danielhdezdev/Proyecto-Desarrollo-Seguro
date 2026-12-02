@@ -15,6 +15,36 @@
     the `--base-href` argument provided to `flutter build`.
   -->
   <base href="$FLUTTER_BASE_HREF">
+  <script>
+    // Entra vuelve a http://localhost:3000/ con code y state. Esta página
+    // guarda esa respuesta para package:oidc y quita el código de la URL.
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var state = params.get('state');
+      if (!state && window.location.hash.length > 1) {
+        params = new URLSearchParams(window.location.hash.substring(1));
+        state = params.get('state');
+      }
+      if (!state) return;
+      var raw = localStorage.getItem('oidc.state.' + state);
+      if (!raw) return;
+      var parsed;
+      try { parsed = JSON.parse(raw); } catch (e) { return; }
+      var web = parsed && parsed.options && parsed.options.web;
+      var mode = (parsed && parsed.options && parsed.options.webLaunchMode) ||
+        (web && web.navigationMode);
+      if (mode !== 'samePage') return;
+      var keysKey = 'oidc.keys.response.state';
+      var keys = [];
+      try { keys = JSON.parse(localStorage.getItem(keysKey) || '[]'); } catch (e) { keys = []; }
+      if (!Array.isArray(keys)) keys = [];
+      keys.push(state);
+      localStorage.setItem(keysKey, JSON.stringify(keys));
+      localStorage.setItem('oidc.response.state.' + state, window.location.toString());
+      var next = parsed.original_uri || (window.location.origin + '/');
+      window.location.replace(next);
+    })();
+  </script>
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
