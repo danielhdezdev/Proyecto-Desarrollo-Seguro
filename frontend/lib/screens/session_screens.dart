@@ -4,6 +4,7 @@ import '../auth/session_controller.dart';
 import '../models/current_user.dart';
 import '../widgets/section_card.dart';
 import 'appointments_screen.dart';
+import 'audit_screen.dart';
 import 'assignments_screen.dart';
 import 'patients_screen.dart';
 import 'records_screen.dart';
@@ -124,6 +125,7 @@ class RoleShell extends StatelessWidget {
       'schedule' when user.hasRole('medico') => DoctorScheduleScreen(
         clinic: clinic,
       ),
+      'audit' when user.hasRole('auditor') => AuditScreen(clinic: clinic),
       _ => null,
     };
     if (page == null) return null;

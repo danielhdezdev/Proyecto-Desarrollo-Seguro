@@ -203,6 +203,57 @@ class NoteCorrection {
   }
 }
 
+class AuditEvent {
+  const AuditEvent({
+    required this.id,
+    required this.action,
+    required this.resourceType,
+    required this.outcome,
+    required this.createdAt,
+    this.actorObjectId,
+    this.resourceId,
+    this.relatedObjectId,
+  });
+
+  final int id;
+  final String? actorObjectId;
+  final String action;
+  final String resourceType;
+  final String? resourceId;
+  final String outcome;
+  final DateTime createdAt;
+  final String? relatedObjectId;
+
+  String get outcomeLabel {
+    return switch (outcome) {
+      'success' => 'Correcto',
+      'denied' => 'Denegado',
+      'error' => 'Error',
+      _ => outcome,
+    };
+  }
+
+  String get actorLabel {
+    final actor = actorObjectId?.trim();
+    if (actor == null || actor.isEmpty) return 'Sin actor';
+    return actor;
+  }
+
+  factory AuditEvent.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    return AuditEvent(
+      id: id is int ? id : int.parse('$id'),
+      actorObjectId: json['actor_object_id'] as String?,
+      action: json['action'] as String,
+      resourceType: json['resource_type'] as String,
+      resourceId: json['resource_id'] as String?,
+      outcome: json['outcome'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      relatedObjectId: json['related_object_id'] as String?,
+    );
+  }
+}
+
 const clinicPageSize = 20;
 
 bool hasAnotherPage(int count) => count == clinicPageSize;
