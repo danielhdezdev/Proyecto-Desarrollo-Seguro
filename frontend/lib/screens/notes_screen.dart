@@ -229,13 +229,6 @@ class _NoteFormScreenState extends State<NoteFormScreen> {
                     'Texto de la nota',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Se guarda tal cual, sin formato.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 18),
                   TextField(
                     controller: _content,

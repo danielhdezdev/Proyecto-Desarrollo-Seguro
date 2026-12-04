@@ -283,13 +283,6 @@ class _AppointmentFormScreenState extends State<AppointmentFormScreen> {
                     'Reservar horario',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Paciente, médico y un intervalo del mismo día.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 18),
                   ClinicField(
                     child: DropdownButtonFormField<String>(

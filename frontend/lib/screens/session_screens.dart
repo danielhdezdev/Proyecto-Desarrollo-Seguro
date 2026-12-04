@@ -63,12 +63,6 @@ class LoginScreen extends StatelessWidget {
                           'Expedientes clínicos',
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Registro de la consulta',
-                          style: Theme.of(context).textTheme.bodyLarge
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
                         const SizedBox(height: 22),
                         const Divider(),
                         const SizedBox(height: 18),
@@ -172,12 +166,6 @@ class RoleShell extends StatelessWidget {
                       ? 'Un área disponible'
                       : 'Áreas de trabajo',
                   style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Elige un área. Cada rol solo ve lo suyo.',
-                  style: Theme.of(context).textTheme.bodyLarge
-                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 24),
                 _AreaGrid(

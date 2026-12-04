@@ -252,13 +252,6 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
                     _editing ? 'Datos de contacto' : 'Alta de paciente',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Nombre, nacimiento y un teléfono si lo tienes.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 18),
                   ClinicField(
                     child: TextField(
