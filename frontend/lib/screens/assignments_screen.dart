@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 import '../widgets/section_card.dart';
 
 final _uuidPattern = RegExp(
@@ -136,102 +137,123 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
       appBar: AppBar(title: const Text('Asignaciones')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                  child: Text(
-                    'Pega el identificador del paciente que te dio recepción. '
-                    'Esta pantalla no abre expedientes ni notas.',
+          : ClinicFrame(
+              maxWidth: 720,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+                children: [
+                  const ClinicBanner(
+                    message:
+                        'Pega el identificador del paciente que te dio recepción. '
+                        'Esta pantalla no abre expedientes ni notas.',
                   ),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                    child: Text(_error!),
-                  ),
-                if (_notice != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                    child: Text(_notice!),
-                  ),
-                SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Asignar',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      TextField(
-                        controller: _assignPatient,
-                        decoration: const InputDecoration(
-                          labelText: 'Paciente',
-                          hintText: 'Identificador',
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_notice != null)
+                    ClinicBanner(message: _notice!, tone: ClinicTone.success),
+                  SectionCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Asignar',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                      ),
-                      DropdownButtonFormField<String>(
-                        initialValue: _assignDoctorId,
-                        decoration: const InputDecoration(labelText: 'Médico'),
-                        items: [
-                          for (final doctor in _doctors)
-                            DropdownMenuItem(
-                              value: doctor.objectId,
-                              child: Text(doctor.label),
+                        const SizedBox(height: 14),
+                        ClinicField(
+                          child: TextField(
+                            controller: _assignPatient,
+                            decoration: const InputDecoration(
+                              labelText: 'Paciente',
+                              hintText: 'Identificador',
                             ),
-                        ],
-                        onChanged: _saving
-                            ? null
-                            : (value) =>
-                                  setState(() => _assignDoctorId = value),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _saving || _doctors.isEmpty ? null : _assign,
-                        child: Text(_saving ? 'Guardando…' : 'Asignar'),
-                      ),
-                    ],
-                  ),
-                ),
-                SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Retirar',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      TextField(
-                        controller: _removePatient,
-                        decoration: const InputDecoration(
-                          labelText: 'Paciente',
-                          hintText: 'Identificador',
+                          ),
                         ),
-                      ),
-                      DropdownButtonFormField<String>(
-                        initialValue: _removeDoctorId,
-                        decoration: const InputDecoration(labelText: 'Médico'),
-                        items: [
-                          for (final doctor in _doctors)
-                            DropdownMenuItem(
-                              value: doctor.objectId,
-                              child: Text(doctor.label),
+                        ClinicField(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _assignDoctorId,
+                            decoration: const InputDecoration(
+                              labelText: 'Médico',
                             ),
-                        ],
-                        onChanged: _saving
-                            ? null
-                            : (value) =>
-                                  setState(() => _removeDoctorId = value),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _saving || _doctors.isEmpty ? null : _remove,
-                        child: Text(_saving ? 'Guardando…' : 'Retirar'),
-                      ),
-                    ],
+                            items: [
+                              for (final doctor in _doctors)
+                                DropdownMenuItem(
+                                  value: doctor.objectId,
+                                  child: Text(doctor.label),
+                                ),
+                            ],
+                            onChanged: _saving
+                                ? null
+                                : (value) =>
+                                      setState(() => _assignDoctorId = value),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _saving || _doctors.isEmpty
+                                ? null
+                                : _assign,
+                            child: Text(_saving ? 'Guardando…' : 'Asignar'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  SectionCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Retirar',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 14),
+                        ClinicField(
+                          child: TextField(
+                            controller: _removePatient,
+                            decoration: const InputDecoration(
+                              labelText: 'Paciente',
+                              hintText: 'Identificador',
+                            ),
+                          ),
+                        ),
+                        ClinicField(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _removeDoctorId,
+                            decoration: const InputDecoration(
+                              labelText: 'Médico',
+                            ),
+                            items: [
+                              for (final doctor in _doctors)
+                                DropdownMenuItem(
+                                  value: doctor.objectId,
+                                  child: Text(doctor.label),
+                                ),
+                            ],
+                            onChanged: _saving
+                                ? null
+                                : (value) =>
+                                      setState(() => _removeDoctorId = value),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: _saving || _doctors.isEmpty
+                                ? null
+                                : _remove,
+                            child: Text(_saving ? 'Guardando…' : 'Retirar'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }

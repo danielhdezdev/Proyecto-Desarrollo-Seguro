@@ -3,10 +3,10 @@
     "short_name": "Expedientes",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#F3EFE6",
+    "theme_color": "#1C6B58",
     "description": "Expedientes clínicos",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 import 'notes_screen.dart';
 
 class AssignedRecordsScreen extends StatefulWidget {
@@ -94,42 +95,40 @@ class _AssignedRecordsScreenState extends State<AssignedRecordsScreen> {
       appBar: AppBar(title: const Text('Expedientes asignados')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                  child: Text(
-                    'Solo aparecen los pacientes que te asignaron. '
-                    'Las notas se muestran como texto.',
+          : ClinicFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                children: [
+                  const ClinicBanner(
+                    message:
+                        'Solo aparecen los pacientes que te asignaron. '
+                        'Las notas se muestran como texto.',
                   ),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!),
-                  ),
-                if (_patients.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No tienes pacientes asignados.'),
-                  ),
-                for (final patient in _patients)
-                  ListTile(
-                    title: Text(patient.fullName),
-                    subtitle: Text(patient.birthDate),
-                    onTap: () => _open(patient),
-                  ),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: OutlinedButton(
-                      onPressed: _loadingMore
-                          ? null
-                          : () => _load(reset: false),
-                      child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_patients.isEmpty && _error == null)
+                    const ClinicEmpty(
+                      message: 'No tienes pacientes asignados.',
+                      icon: Icons.folder_off_outlined,
                     ),
-                  ),
-              ],
+                  for (final patient in _patients)
+                    ClinicTile(
+                      leading: InitialsAvatar(name: patient.fullName),
+                      title: Text(patient.fullName),
+                      subtitle: Text(patient.birthDate),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () => _open(patient),
+                    ),
+                  if (_hasMore)
+                    LoadMoreButton(
+                      loading: _loadingMore,
+                      onPressed: () => _load(reset: false),
+                    ),
+                ],
+              ),
             ),
     );
   }

@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_time.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 import '../widgets/section_card.dart';
 
 class NotesScreen extends StatefulWidget {
@@ -115,47 +116,47 @@ class _NotesScreenState extends State<NotesScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 88),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                  child: Text('El texto se muestra tal cual, sin formato.'),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!),
+          : ClinicFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 96),
+                children: [
+                  const ClinicBanner(
+                    message: 'El texto se muestra tal cual, sin formato.',
                   ),
-                if (_notes.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Este expediente no tiene notas.'),
-                  ),
-                for (final note in _notes)
-                  ListTile(
-                    title: Text(
-                      note.effectiveContent,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_notes.isEmpty && _error == null)
+                    const ClinicEmpty(
+                      message: 'Este expediente no tiene notas.',
+                      icon: Icons.notes_outlined,
                     ),
-                    subtitle: Text(
-                      'Revisión ${note.revisionNumber} · '
-                      '${formatLocalDateTime(note.createdAt)}',
+                  for (final note in _notes)
+                    ClinicTile(
+                      leading: const IconBadge(
+                        icon: Icons.sticky_note_2_outlined,
+                      ),
+                      title: Text(
+                        note.effectiveContent,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        'Revisión ${note.revisionNumber} · '
+                        '${formatLocalDateTime(note.createdAt)}',
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () => _open(note),
                     ),
-                    onTap: () => _open(note),
-                  ),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: OutlinedButton(
-                      onPressed: _loadingMore
-                          ? null
-                          : () => _load(reset: false),
-                      child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                  if (_hasMore)
+                    LoadMoreButton(
+                      loading: _loadingMore,
+                      onPressed: () => _load(reset: false),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
     );
   }
@@ -215,32 +216,47 @@ class _NoteFormScreenState extends State<NoteFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Nueva nota')),
-      body: ListView(
-        children: [
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: _content,
-                  maxLength: 4000,
-                  minLines: 4,
-                  maxLines: 8,
-                  decoration: const InputDecoration(labelText: 'Texto'),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!),
+      body: ClinicFrame(
+        maxWidth: 720,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+          children: [
+            SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Texto de la nota',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 18),
+                  TextField(
+                    controller: _content,
+                    maxLength: 4000,
+                    minLines: 6,
+                    maxLines: 12,
+                    decoration: const InputDecoration(
+                      labelText: 'Texto',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  ],
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: Text(_saving ? 'Guardando…' : 'Guardar'),
+                    ),
+                  ),
                 ],
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Guardando…' : 'Guardar'),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -424,113 +440,141 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
         appBar: AppBar(title: const Text('Nota')),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                children: [
-                  SectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Texto vigente · revisión $_revision',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(_note.effectiveContent),
-                        if (_note.content != _note.effectiveContent) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            'Original',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(_note.content),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (_isAuthor)
+            : ClinicFrame(
+                maxWidth: 760,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+                  children: [
                     SectionCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          StatusPill('Revisión $_revision'),
+                          const SizedBox(height: 12),
                           Text(
-                            'Corregir',
-                            style: Theme.of(context).textTheme.titleLarge,
+                            'Texto vigente',
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Si la nota cambió, se vuelve a leer antes de '
-                            'permitir otro envío.',
-                          ),
-                          TextField(
-                            controller: _content,
-                            maxLength: 4000,
-                            minLines: 3,
-                            maxLines: 6,
-                            decoration: const InputDecoration(
-                              labelText: 'Texto nuevo',
+                          Text(_note.effectiveContent),
+                          if (_note.content != _note.effectiveContent) ...[
+                            const SizedBox(height: 18),
+                            Text(
+                              'Original',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                             ),
-                          ),
-                          TextField(
-                            controller: _reason,
-                            maxLength: 500,
-                            decoration: const InputDecoration(
-                              labelText: 'Motivo',
+                            const SizedBox(height: 8),
+                            Text(
+                              _note.content,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 12),
-                            Text(_error!),
                           ],
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: _saving
-                                ? null
-                                : (_stale ? _reread : _correct),
-                            child: Text(
-                              _saving
-                                  ? 'Guardando…'
-                                  : _stale
-                                  ? 'Volver a leer'
-                                  : 'Corregir',
-                            ),
-                          ),
                         ],
                       ),
-                    )
-                  else
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(
-                        'Solo el autor original puede corregir esta nota.',
+                    ),
+                    const SizedBox(height: 16),
+                    if (_isAuthor)
+                      SectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Corregir',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Si la nota cambió, se vuelve a leer antes de '
+                              'permitir otro envío.',
+                            ),
+                            const SizedBox(height: 14),
+                            ClinicField(
+                              child: TextField(
+                                controller: _content,
+                                maxLength: 4000,
+                                minLines: 3,
+                                maxLines: 6,
+                                decoration: const InputDecoration(
+                                  labelText: 'Texto nuevo',
+                                  alignLabelWithHint: true,
+                                ),
+                              ),
+                            ),
+                            ClinicField(
+                              child: TextField(
+                                controller: _reason,
+                                maxLength: 500,
+                                decoration: const InputDecoration(
+                                  labelText: 'Motivo',
+                                ),
+                              ),
+                            ),
+                            if (_error != null) ...[
+                              ClinicBanner(
+                                message: _error!,
+                                tone: ClinicTone.error,
+                              ),
+                            ],
+                            const SizedBox(height: 4),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: _saving
+                                    ? null
+                                    : (_stale ? _reread : _correct),
+                                child: Text(
+                                  _saving
+                                      ? 'Guardando…'
+                                      : _stale
+                                      ? 'Volver a leer'
+                                      : 'Corregir',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      const ClinicBanner(
+                        message:
+                            'Solo el autor original puede corregir esta nota.',
                       ),
-                    ),
-                  if (_error != null && !_isAuthor)
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(_error!),
-                    ),
-                  for (final correction in _corrections)
-                    ListTile(
-                      title: Text(correction.content),
-                      subtitle: Text(
-                        'Revisión ${correction.revisionNumber}\n'
-                        '${correction.reason}\n'
-                        '${formatLocalDateTime(correction.createdAt)}',
+                    if (_error != null && !_isAuthor)
+                      ClinicBanner(message: _error!, tone: ClinicTone.error),
+                    if (_corrections.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Historial',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      isThreeLine: true,
-                    ),
-                  if (_hasMore)
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: OutlinedButton(
-                        onPressed: _loadingMore
-                            ? null
-                            : () => _load(reset: false),
-                        child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                      const SizedBox(height: 10),
+                    ],
+                    for (final correction in _corrections)
+                      ClinicTile(
+                        leading: const IconBadge(icon: Icons.history_rounded),
+                        title: Text(correction.content),
+                        subtitle: Text(
+                          'Revisión ${correction.revisionNumber}\n'
+                          '${correction.reason}\n'
+                          '${formatLocalDateTime(correction.createdAt)}',
+                        ),
                       ),
-                    ),
-                ],
+                    if (_hasMore)
+                      LoadMoreButton(
+                        loading: _loadingMore,
+                        onPressed: () => _load(reset: false),
+                      ),
+                  ],
+                ),
               ),
       ),
     );

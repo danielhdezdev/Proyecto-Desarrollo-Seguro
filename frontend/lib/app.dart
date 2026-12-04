@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'auth/session_controller.dart';
 import 'screens/session_screens.dart';
+import 'theme/clinic_theme.dart';
+import 'widgets/clinic_chrome.dart';
 
 class ClinicaApp extends StatefulWidget {
   const ClinicaApp({super.key, required this.session});
@@ -35,12 +37,9 @@ class _ClinicaAppState extends State<ClinicaApp> {
     final session = widget.session;
     return MaterialApp(
       title: 'Expedientes clínicos',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F6E6E)),
-        useMaterial3: true,
-      ),
+      theme: clinicTheme(),
       home: !session.ready
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          ? const BootScreen()
           : session.user == null
           ? LoginScreen(session: session)
           : RoleShell(key: ValueKey(session.user!.objectId), session: session),

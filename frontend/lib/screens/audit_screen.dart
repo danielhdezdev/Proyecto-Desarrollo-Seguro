@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_time.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 
 class AuditScreen extends StatefulWidget {
   const AuditScreen({super.key, required this.clinic});
@@ -83,46 +84,45 @@ class _AuditScreenState extends State<AuditScreen> {
       appBar: AppBar(title: const Text('Auditoría')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                  child: Text(
-                    'Solo metadatos de acceso. El texto de las notas no se muestra.',
+          : ClinicFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                children: [
+                  const ClinicBanner(
+                    message: 'Solo metadatos de acceso. El texto de las notas no se muestra.',
                   ),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!),
-                  ),
-                if (_events.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No hay eventos en esta página.'),
-                  ),
-                for (final event in _events)
-                  ListTile(
-                    title: Text('${event.action} · ${event.outcomeLabel}'),
-                    subtitle: Text(
-                      '${event.actorLabel}\n'
-                      '${_resource(event)}'
-                      '${event.relatedObjectId == null ? '' : '\nRelacionado ${event.relatedObjectId}'}'
-                      '\n${formatLocalDateTime(event.createdAt)}',
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_events.isEmpty && _error == null)
+                    const ClinicEmpty(
+                      message: 'No hay eventos en esta página.',
+                      icon: Icons.fact_check_outlined,
                     ),
-                    isThreeLine: true,
-                  ),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: OutlinedButton(
-                      onPressed: _loadingMore
-                          ? null
-                          : () => _load(reset: false),
-                      child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                  for (final event in _events)
+                    ClinicTile(
+                      leading: IconBadge(
+                        icon: event.outcome == 'success'
+                            ? Icons.fact_check_outlined
+                            : Icons.gpp_bad_outlined,
+                        tone: event.outcome == 'success'
+                            ? ClinicTone.success
+                            : ClinicTone.error,
+                      ),
+                      title: Text('${event.action} · ${event.outcomeLabel}'),
+                      subtitle: Text(
+                        '${event.actorLabel}\n'
+                        '${_resource(event)}'
+                        '${event.relatedObjectId == null ? '' : '\nRelacionado ${event.relatedObjectId}'}'
+                        '\n${formatLocalDateTime(event.createdAt)}',
+                      ),
                     ),
-                  ),
-              ],
+                  if (_hasMore)
+                    LoadMoreButton(
+                      loading: _loadingMore,
+                      onPressed: () => _load(reset: false),
+                    ),
+                ],
+              ),
             ),
     );
   }

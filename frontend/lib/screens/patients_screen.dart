@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 import '../widgets/section_card.dart';
 
 class PatientsScreen extends StatefulWidget {
@@ -89,42 +90,42 @@ class _PatientsScreenState extends State<PatientsScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 88),
-              children: [
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!),
-                  ),
-                if (_patients.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No hay pacientes en esta página.'),
-                  ),
-                for (final patient in _patients)
-                  ListTile(
-                    title: Text(patient.fullName),
-                    subtitle: Text(
-                      [
-                        patient.birthDate,
-                        if (patient.phone != null && patient.phone!.isNotEmpty)
-                          patient.phone!,
-                      ].join(' · '),
+          : ClinicFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 96),
+                children: [
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_patients.isEmpty && _error == null)
+                    const ClinicEmpty(
+                      message: 'No hay pacientes en esta página.',
+                      icon: Icons.personal_injury_outlined,
                     ),
-                    onTap: () => _openForm(patient),
-                  ),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: OutlinedButton(
-                      onPressed: _loadingMore
-                          ? null
-                          : () => _load(reset: false),
-                      child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                  for (final patient in _patients)
+                    ClinicTile(
+                      leading: InitialsAvatar(name: patient.fullName),
+                      title: Text(patient.fullName),
+                      subtitle: Text(
+                        [
+                          patient.birthDate,
+                          if (patient.phone != null &&
+                              patient.phone!.isNotEmpty)
+                            patient.phone!,
+                        ].join(' · '),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () => _openForm(patient),
                     ),
-                  ),
-              ],
+                  if (_hasMore)
+                    LoadMoreButton(
+                      loading: _loadingMore,
+                      onPressed: () => _load(reset: false),
+                    ),
+                ],
+              ),
             ),
     );
   }
@@ -238,47 +239,67 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       appBar: AppBar(
         title: Text(_editing ? 'Editar contacto' : 'Nuevo paciente'),
       ),
-      body: ListView(
-        children: [
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: _first,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                  textInputAction: TextInputAction.next,
-                ),
-                TextField(
-                  controller: _last,
-                  decoration: const InputDecoration(labelText: 'Apellidos'),
-                  textInputAction: TextInputAction.next,
-                ),
-                TextField(
-                  controller: _birth,
-                  decoration: const InputDecoration(
-                    labelText: 'Nacimiento',
-                    hintText: 'AAAA-MM-DD',
+      body: ClinicFrame(
+        maxWidth: 640,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+          children: [
+            SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _editing ? 'Datos de contacto' : 'Alta de paciente',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  textInputAction: TextInputAction.next,
-                ),
-                TextField(
-                  controller: _phone,
-                  decoration: const InputDecoration(labelText: 'Teléfono'),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Guardando…' : 'Guardar'),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!),
+                  const SizedBox(height: 18),
+                  ClinicField(
+                    child: TextField(
+                      controller: _first,
+                      decoration: const InputDecoration(labelText: 'Nombre'),
+                      textInputAction: TextInputAction.next,
+                    ),
+                  ),
+                  ClinicField(
+                    child: TextField(
+                      controller: _last,
+                      decoration: const InputDecoration(labelText: 'Apellidos'),
+                      textInputAction: TextInputAction.next,
+                    ),
+                  ),
+                  ClinicField(
+                    child: TextField(
+                      controller: _birth,
+                      decoration: const InputDecoration(
+                        labelText: 'Nacimiento',
+                        hintText: 'AAAA-MM-DD',
+                      ),
+                      textInputAction: TextInputAction.next,
+                    ),
+                  ),
+                  ClinicField(
+                    child: TextField(
+                      controller: _phone,
+                      decoration: const InputDecoration(labelText: 'Teléfono'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: Text(_saving ? 'Guardando…' : 'Guardar'),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
