@@ -21,7 +21,6 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def doctor_client():
-    # Verifica que los datos de laboratorio sigan siendo válidos.
     query = """
         SELECT
             p.id,

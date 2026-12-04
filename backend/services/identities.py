@@ -62,7 +62,6 @@ def ensure_active_identity(object_id, roles, issued_at, display_name=None):
 
 
 def require_active_doctor(cursor, doctor_object_id):
-    # La condición de médico se registra únicamente a partir de un token verificado.
     cursor.execute("""
         SELECT 1 FROM dbo.app_users WITH (HOLDLOCK)
         WHERE object_id = ? AND is_active = 1 AND is_doctor = 1;
