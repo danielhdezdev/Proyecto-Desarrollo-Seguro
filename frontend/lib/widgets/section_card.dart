@@ -8,13 +8,16 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.all(24),
+    final scheme = Theme.of(context).colorScheme;
+    final content = Padding(padding: const EdgeInsets.all(22), child: child);
+    return Material(
+      color: scheme.surface,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(24), child: child),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }

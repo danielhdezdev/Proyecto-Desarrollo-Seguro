@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_time.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 import '../widgets/section_card.dart';
 
 class AppointmentsScreen extends StatefulWidget {
@@ -134,53 +135,56 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 88),
-              children: [
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!),
-                  ),
-                if (_appointments.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No hay citas en esta página.'),
-                  ),
-                for (final appointment in _appointments)
-                  ListTile(
-                    title: Text(_patientName(appointment.patientId)),
-                    subtitle: Text(
-                      '${_doctorName(appointment.doctorObjectId)}\n'
-                      '${formatLocalDateTime(appointment.startsAt)} – '
-                      '${formatLocalDateTime(appointment.endsAt)}'
-                      '${appointment.isScheduled ? '' : ' · cancelada'}',
+          : ClinicFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 96),
+                children: [
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_appointments.isEmpty && _error == null)
+                    const ClinicEmpty(
+                      message: 'No hay citas en esta página.',
+                      icon: Icons.event_busy_outlined,
                     ),
-                    isThreeLine: true,
-                    trailing: appointment.isScheduled
-                        ? TextButton(
-                            onPressed: _cancellingId == null
-                                ? () => _cancel(appointment)
-                                : null,
-                            child: Text(
-                              _cancellingId == appointment.id
-                                  ? 'Cancelando…'
-                                  : 'Cancelar',
+                  for (final appointment in _appointments)
+                    ClinicTile(
+                      leading: InitialsAvatar(
+                        name: _patientName(appointment.patientId),
+                      ),
+                      title: Text(_patientName(appointment.patientId)),
+                      subtitle: Text(
+                        '${_doctorName(appointment.doctorObjectId)}\n'
+                        '${formatLocalDateTime(appointment.startsAt)} – '
+                        '${formatLocalDateTime(appointment.endsAt)}',
+                      ),
+                      trailing: appointment.isScheduled
+                          ? TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .error,
+                              ),
+                              onPressed: _cancellingId == null
+                                  ? () => _cancel(appointment)
+                                  : null,
+                              child: Text(
+                                _cancellingId == appointment.id
+                                    ? 'Cancelando…'
+                                    : 'Cancelar',
+                              ),
+                            )
+                          : const StatusPill(
+                              'Cancelada',
+                              tone: ClinicTone.error,
                             ),
-                          )
-                        : null,
-                  ),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: OutlinedButton(
-                      onPressed: _loadingMore
-                          ? null
-                          : () => _load(reset: false),
-                      child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
                     ),
-                  ),
-              ],
+                  if (_hasMore)
+                    LoadMoreButton(
+                      loading: _loadingMore,
+                      onPressed: () => _load(reset: false),
+                    ),
+                ],
+              ),
             ),
     );
   }
@@ -266,74 +270,103 @@ class _AppointmentFormScreenState extends State<AppointmentFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Nueva cita')),
-      body: ListView(
-        children: [
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: _patientId,
-                  decoration: const InputDecoration(labelText: 'Paciente'),
-                  items: [
-                    for (final patient in widget.patients)
-                      DropdownMenuItem(
-                        value: patient.id,
-                        child: Text(patient.fullName),
+      body: ClinicFrame(
+        maxWidth: 640,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+          children: [
+            SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Reservar horario',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Paciente, médico y un intervalo del mismo día.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  ClinicField(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _patientId,
+                      decoration: const InputDecoration(labelText: 'Paciente'),
+                      items: [
+                        for (final patient in widget.patients)
+                          DropdownMenuItem(
+                            value: patient.id,
+                            child: Text(patient.fullName),
+                          ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _patientId = value),
+                    ),
+                  ),
+                  ClinicField(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _doctorId,
+                      decoration: const InputDecoration(labelText: 'Médico'),
+                      items: [
+                        for (final doctor in widget.doctors)
+                          DropdownMenuItem(
+                            value: doctor.objectId,
+                            child: Text(doctor.label),
+                          ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _doctorId = value),
+                    ),
+                  ),
+                  ClinicField(
+                    child: TextField(
+                      controller: _date,
+                      decoration: const InputDecoration(
+                        labelText: 'Fecha',
+                        hintText: 'AAAA-MM-DD',
                       ),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _patientId = value),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: _doctorId,
-                  decoration: const InputDecoration(labelText: 'Médico'),
-                  items: [
-                    for (final doctor in widget.doctors)
-                      DropdownMenuItem(
-                        value: doctor.objectId,
-                        child: Text(doctor.label),
+                    ),
+                  ),
+                  ClinicField(
+                    child: TextField(
+                      controller: _start,
+                      decoration: const InputDecoration(
+                        labelText: 'Inicio',
+                        hintText: 'HH:MM',
                       ),
+                    ),
+                  ),
+                  ClinicField(
+                    child: TextField(
+                      controller: _end,
+                      decoration: const InputDecoration(
+                        labelText: 'Fin',
+                        hintText: 'HH:MM',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: Text(_saving ? 'Reservando…' : 'Reservar'),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
                   ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _doctorId = value),
-                ),
-                TextField(
-                  controller: _date,
-                  decoration: const InputDecoration(
-                    labelText: 'Fecha',
-                    hintText: 'AAAA-MM-DD',
-                  ),
-                ),
-                TextField(
-                  controller: _start,
-                  decoration: const InputDecoration(
-                    labelText: 'Inicio',
-                    hintText: 'HH:MM',
-                  ),
-                ),
-                TextField(
-                  controller: _end,
-                  decoration: const InputDecoration(
-                    labelText: 'Fin',
-                    hintText: 'HH:MM',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Reservando…' : 'Reservar'),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

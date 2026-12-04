@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_time.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 
 class DoctorScheduleScreen extends StatefulWidget {
   const DoctorScheduleScreen({super.key, required this.clinic});
@@ -93,42 +94,49 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
       appBar: AppBar(title: const Text('Agenda')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                  child: Text('Estas citas no abren el expediente.'),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!),
+          : ClinicFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                children: [
+                  const ClinicBanner(
+                    message: 'Estas citas no abren el expediente.',
                   ),
-                if (_appointments.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No hay citas en esta página.'),
-                  ),
-                for (final appointment in _appointments)
-                  ListTile(
-                    title: Text(_patientName(appointment.patientId)),
-                    subtitle: Text(
-                      '${formatLocalDateTime(appointment.startsAt)} – '
-                      '${formatLocalDateTime(appointment.endsAt)}'
-                      '${appointment.isScheduled ? '' : ' · cancelada'}',
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_appointments.isEmpty && _error == null)
+                    const ClinicEmpty(
+                      message: 'No hay citas en esta página.',
+                      icon: Icons.event_busy_outlined,
                     ),
-                  ),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: OutlinedButton(
-                      onPressed: _loadingMore
+                  for (final appointment in _appointments)
+                    ClinicTile(
+                      leading: IconBadge(
+                        icon: appointment.isScheduled
+                            ? Icons.event_available_outlined
+                            : Icons.event_busy_outlined,
+                        tone: appointment.isScheduled
+                            ? ClinicTone.success
+                            : ClinicTone.error,
+                      ),
+                      title: Text(_patientName(appointment.patientId)),
+                      subtitle: Text(
+                        '${formatLocalDateTime(appointment.startsAt)} – '
+                        '${formatLocalDateTime(appointment.endsAt)}',
+                      ),
+                      trailing: appointment.isScheduled
                           ? null
-                          : () => _load(reset: false),
-                      child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                          : const StatusPill(
+                              'Cancelada',
+                              tone: ClinicTone.error,
+                            ),
                     ),
-                  ),
-              ],
+                  if (_hasMore)
+                    LoadMoreButton(
+                      loading: _loadingMore,
+                      onPressed: () => _load(reset: false),
+                    ),
+                ],
+              ),
             ),
     );
   }

@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_time.dart';
 import '../api/clinic_api.dart';
 import '../models/clinic_records.dart';
+import '../widgets/clinic_chrome.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({
@@ -112,66 +113,65 @@ class _UsersScreenState extends State<UsersScreen> {
       appBar: AppBar(title: const Text('Usuarios')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                  child: Text(
-                    'Desactivar una cuenta invalida sus tokens actuales. '
-                    'Para volver a entrar hace falta un inicio de sesión nuevo. '
-                    'Tu propia cuenta no se puede cambiar aquí.',
+          : ClinicFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                children: [
+                  const ClinicBanner(
+                    message:
+                        'Desactivar una cuenta invalida sus tokens actuales. '
+                        'Para volver a entrar hace falta un inicio de sesión nuevo. '
+                        'Tu propia cuenta no se puede cambiar aquí.',
                   ),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!),
-                  ),
-                if (_users.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No hay usuarios en esta página.'),
-                  ),
-                for (final user in _users)
-                  ListTile(
-                    title: Text(user.label),
-                    subtitle: Text(
-                      [
-                        user.objectId,
-                        if (user.isDoctor) 'Médico',
-                        user.isActive ? 'Activa' : 'Inactiva',
-                        if (user.lastSeenAt != null)
-                          'Visto ${formatLocalDateTime(user.lastSeenAt!)}',
-                      ].join(' · '),
+                  if (_error != null)
+                    ClinicBanner(message: _error!, tone: ClinicTone.error),
+                  if (_users.isEmpty && _error == null)
+                    const ClinicEmpty(
+                      message: 'No hay usuarios en esta página.',
+                      icon: Icons.badge_outlined,
                     ),
-                    trailing: user.objectId == widget.currentObjectId
-                        ? const Text('Tu cuenta')
-                        : TextButton(
-                            onPressed: _pendingId == null
-                                ? () =>
-                                      _setActive(user, isActive: !user.isActive)
-                                : null,
-                            child: Text(
-                              _pendingId == user.objectId
-                                  ? 'Guardando…'
-                                  : user.isActive
-                                  ? 'Desactivar'
-                                  : 'Activar',
+                  for (final user in _users)
+                    ClinicTile(
+                      leading: InitialsAvatar(name: user.label),
+                      title: Text(user.label),
+                      subtitle: Text(
+                        [
+                          user.objectId,
+                          if (user.isDoctor) 'Médico',
+                          if (user.lastSeenAt != null)
+                            'Visto ${formatLocalDateTime(user.lastSeenAt!)}',
+                        ].join('\n'),
+                      ),
+                      trailing: user.objectId == widget.currentObjectId
+                          ? const StatusPill('Tu cuenta')
+                          : TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: user.isActive
+                                    ? Theme.of(context).colorScheme.error
+                                    : Theme.of(context).colorScheme.primary,
+                              ),
+                              onPressed: _pendingId == null
+                                  ? () => _setActive(
+                                      user,
+                                      isActive: !user.isActive,
+                                    )
+                                  : null,
+                              child: Text(
+                                _pendingId == user.objectId
+                                    ? 'Guardando…'
+                                    : user.isActive
+                                    ? 'Desactivar'
+                                    : 'Activar',
+                              ),
                             ),
-                          ),
-                  ),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: OutlinedButton(
-                      onPressed: _loadingMore
-                          ? null
-                          : () => _load(reset: false),
-                      child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
                     ),
-                  ),
-              ],
+                  if (_hasMore)
+                    LoadMoreButton(
+                      loading: _loadingMore,
+                      onPressed: () => _load(reset: false),
+                    ),
+                ],
+              ),
             ),
     );
   }
